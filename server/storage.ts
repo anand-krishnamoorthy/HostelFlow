@@ -9,6 +9,7 @@ import {
   invoices,
   invoiceItems,
   electricityCharges,
+  meterReadings,
   type User,
   type UpsertUser,
   type Property,
@@ -29,6 +30,8 @@ import {
   type InsertInvoiceItem,
   type ElectricityCharge,
   type InsertElectricityCharge,
+  type MeterReading,
+  type InsertMeterReading,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and, sql, count } from "drizzle-orm";
@@ -77,6 +80,16 @@ export interface IStorage {
   createComplaint(complaint: InsertComplaint): Promise<Complaint>;
   updateComplaint(id: string, complaint: Partial<InsertComplaint>): Promise<Complaint>;
   getComplaintsByStatus(status: string): Promise<Complaint[]>;
+  
+  // Electricity charges operations
+  getElectricityCharges(): Promise<ElectricityCharge[]>;
+  createElectricityCharge(charge: InsertElectricityCharge): Promise<ElectricityCharge>;
+  updateElectricityCharge(id: string, charge: Partial<InsertElectricityCharge>): Promise<ElectricityCharge>;
+  
+  // Meter readings operations
+  getMeterReadings(): Promise<MeterReading[]>;
+  createMeterReading(reading: InsertMeterReading): Promise<MeterReading>;
+  processMeterReading(id: string): Promise<MeterReading | undefined>;
   
   // Dashboard statistics
   getDashboardStats(): Promise<any>;
@@ -454,6 +467,44 @@ export class DatabaseStorage implements IStorage {
       .returning();
 
     return updatedInvoice;
+  }
+
+  // Electricity charges operations
+  async getElectricityCharges(): Promise<ElectricityCharge[]> {
+    return await db.select().from(electricityCharges).orderBy(desc(electricityCharges.createdAt));
+  }
+
+  async createElectricityCharge(charge: InsertElectricityCharge): Promise<ElectricityCharge> {
+    const [newCharge] = await db.insert(electricityCharges).values(charge).returning();
+    return newCharge;
+  }
+
+  async updateElectricityCharge(id: string, charge: Partial<InsertElectricityCharge>): Promise<ElectricityCharge> {
+    const [updatedCharge] = await db
+      .update(electricityCharges)
+      .set({ ...charge, updatedAt: new Date() })
+      .where(eq(electricityCharges.id, id))
+      .returning();
+    return updatedCharge;
+  }
+
+  // Meter readings operations
+  async getMeterReadings(): Promise<MeterReading[]> {
+    return await db.select().from(meterReadings).orderBy(desc(meterReadings.createdAt));
+  }
+
+  async createMeterReading(reading: InsertMeterReading): Promise<MeterReading> {
+    const [newReading] = await db.insert(meterReadings).values(reading).returning();
+    return newReading;
+  }
+
+  async processMeterReading(id: string): Promise<MeterReading | undefined> {
+    const [processedReading] = await db
+      .update(meterReadings)
+      .set({ isProcessed: true })
+      .where(eq(meterReadings.id, id))
+      .returning();
+    return processedReading;
   }
 }
 

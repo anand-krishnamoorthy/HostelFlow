@@ -2,8 +2,7 @@ import { useState, useEffect } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import { useQuery } from "@tanstack/react-query";
-import { Sidebar } from "@/components/layout/sidebar";
-import { Header } from "@/components/layout/header";
+
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -85,18 +84,14 @@ export default function Guests() {
   }
 
   return (
-    <div className="flex h-screen bg-slate-50">
-      <Sidebar />
+    <div className="p-6">
+      <div className="mb-6">
+        <h1 className="text-2xl font-bold text-slate-900">Guest Management</h1>
+        <p className="text-slate-600">Manage current and past guests across all properties</p>
+      </div>
       
-      <main className="flex-1 overflow-y-auto">
-        <Header 
-          title="Guest Management"
-          subtitle="Manage current and past guests across all properties"
-        />
-
-        <div className="p-6">
-          {/* Guest Stats */}
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+      {/* Guest Stats */}
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
             <Card>
               <CardContent className="p-6">
                 <div className="flex items-center justify-between">
@@ -160,10 +155,10 @@ export default function Guests() {
                 </div>
               </CardContent>
             </Card>
-          </div>
+      </div>
 
-          {/* Filters */}
-          <Card className="mb-6">
+      {/* Filters */}
+      <Card className="mb-6">
             <CardContent className="p-6">
               <div className="flex flex-col md:flex-row gap-4">
                 <div className="flex-1">
@@ -191,10 +186,10 @@ export default function Guests() {
                 </Select>
               </div>
             </CardContent>
-          </Card>
+      </Card>
 
-          {/* Guests Table */}
-          <Card>
+      {/* Guests Table */}
+      <Card>
             <CardHeader>
               <div className="flex items-center justify-between">
                 <CardTitle>All Guests ({filteredGuests.length})</CardTitle>
@@ -306,9 +301,7 @@ export default function Guests() {
                 </div>
               )}
             </CardContent>
-          </Card>
-        </div>
-      </main>
+      </Card>
     </div>
   );
 }

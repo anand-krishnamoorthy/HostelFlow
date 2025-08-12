@@ -8,7 +8,8 @@ import {
   insertLeadSchema,
   insertBookingSchema,
   insertPaymentSchema,
-  insertComplaintSchema 
+  insertComplaintSchema,
+  insertMeterReadingSchema
 } from "@shared/schema";
 
 export async function registerRoutes(app: Express): Promise<Server> {
@@ -415,6 +416,42 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Error updating electricity charge:', error);
       res.status(500).json({ message: 'Failed to update electricity charge' });
+    }
+  });
+
+  // Meter readings routes
+  app.get('/api/meter-readings', isAuthenticated, async (req, res) => {
+    try {
+      const readings = await storage.getMeterReadings();
+      res.json(readings);
+    } catch (error) {
+      console.error("Error fetching meter readings:", error);
+      res.status(500).json({ message: "Failed to fetch meter readings" });
+    }
+  });
+
+  app.post('/api/meter-readings', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const data = insertMeterReadingSchema.parse({ ...req.body, uploadedBy: userId });
+      const reading = await storage.createMeterReading(data);
+      res.status(201).json(reading);
+    } catch (error) {
+      console.error("Error creating meter reading:", error);
+      res.status(400).json({ message: "Failed to create meter reading" });
+    }
+  });
+
+  app.patch('/api/meter-readings/:id/process', isAuthenticated, async (req, res) => {
+    try {
+      const reading = await storage.processMeterReading(req.params.id);
+      if (!reading) {
+        return res.status(404).json({ message: "Meter reading not found" });
+      }
+      res.json(reading);
+    } catch (error) {
+      console.error("Error processing meter reading:", error);
+      res.status(500).json({ message: "Failed to process meter reading" });
     }
   });
 

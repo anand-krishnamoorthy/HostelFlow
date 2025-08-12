@@ -75,6 +75,12 @@ const navigationItems = [
     badge: null,
   },
   {
+    title: "Meter Readings",
+    icon: BarChart3,
+    href: "/meter-readings",
+    badge: null,
+  },
+  {
     title: "Complaints",
     icon: AlertTriangle,
     href: "/complaints",

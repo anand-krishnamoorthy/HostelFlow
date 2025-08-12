@@ -16,6 +16,7 @@ import Payments from "@/pages/payments";
 import Complaints from "@/pages/complaints";
 import Invoices from "@/pages/invoices";
 import Electricity from "@/pages/electricity";
+import MeterReadings from "@/pages/meter-readings";
 import { AppLayout } from "@/components/layout/app-layout";
 
 function Router() {
@@ -36,6 +37,7 @@ function Router() {
           <Route path="/payments" component={Payments} />
           <Route path="/invoices" component={Invoices} />
           <Route path="/electricity" component={Electricity} />
+          <Route path="/meter-readings" component={MeterReadings} />
           <Route path="/complaints" component={Complaints} />
         </AppLayout>
       )}

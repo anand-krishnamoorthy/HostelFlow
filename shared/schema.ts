@@ -181,6 +181,31 @@ export const electricityCharges = pgTable("electricity_charges", {
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
+// EB Meter readings for consumption-based electricity billing  
+export const meterReadings = pgTable("meter_readings", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  propertyId: varchar("property_id").references(() => properties.id).notNull(),
+  roomId: varchar("room_id").references(() => rooms.id),
+  meterNumber: varchar("meter_number").notNull(),
+  readingDate: date("reading_date").notNull(),
+  currentReading: decimal("current_reading", { precision: 10, scale: 2 }).notNull(),
+  previousReading: decimal("previous_reading", { precision: 10, scale: 2 }).default('0'),
+  unitsConsumed: decimal("units_consumed", { precision: 10, scale: 2 }).notNull(),
+  ratePerUnit: decimal("rate_per_unit", { precision: 6, scale: 2 }).notNull(),
+  totalAmount: decimal("total_amount", { precision: 10, scale: 2 }).notNull(),
+  readingPeriod: varchar("reading_period").notNull(), // 'YYYY-MM' format for billing month
+  isProcessed: boolean("is_processed").notNull().default(false),
+  notes: text("notes"),
+  uploadedBy: varchar("uploaded_by").references(() => users.id),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Insert schemas for new tables
+export const insertMeterReadingSchema = createInsertSchema(meterReadings).omit({
+  id: true,
+  createdAt: true,
+});
+
 // Relations
 export const propertiesRelations = relations(properties, ({ one, many }) => ({
   manager: one(users, {
@@ -339,8 +364,10 @@ export const insertElectricityChargeSchema = createInsertSchema(electricityCharg
 // Types
 export type UpsertUser = typeof users.$inferInsert;
 export type User = typeof users.$inferSelect;
-export type Property = typeof properties.$inferSelect;
-export type InsertProperty = z.infer<typeof insertPropertySchema>;
+
+// Export additional types for tables
+export type MeterReading = typeof meterReadings.$inferSelect;
+export type InsertMeterReading = typeof meterReadings.$inferInsert;
 export type Room = typeof rooms.$inferSelect;
 export type InsertRoom = z.infer<typeof insertRoomSchema>;
 export type Lead = typeof leads.$inferSelect;
