@@ -1,0 +1,348 @@
+import { useState } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useToast } from "@/hooks/use-toast";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Button } from "@/components/ui/button";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { insertBookingSchema, type InsertBooking } from "@shared/schema";
+import { apiRequest } from "@/lib/queryClient";
+import { isUnauthorizedError } from "@/lib/authUtils";
+
+interface CheckInModalProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}
+
+export function CheckInModal({ open, onOpenChange }: CheckInModalProps) {
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const [selectedPropertyId, setSelectedPropertyId] = useState<string>("");
+
+  const { data: properties = [] } = useQuery({
+    queryKey: ['/api/properties'],
+    enabled: open,
+  });
+
+  const { data: availableRooms = [] } = useQuery({
+    queryKey: ['/api/rooms/available', selectedPropertyId],
+    enabled: !!selectedPropertyId,
+  });
+
+  const form = useForm<InsertBooking>({
+    resolver: zodResolver(insertBookingSchema),
+    defaultValues: {
+      guestName: "",
+      guestPhone: "",
+      guestEmail: "",
+      idProofType: "",
+      idProofNumber: "",
+      checkInDate: new Date().toISOString().split('T')[0],
+      monthlyRent: "0",
+      securityDeposit: "0",
+      advanceAmount: "0",
+      propertyId: "",
+      roomId: "",
+    },
+  });
+
+  const createBookingMutation = useMutation({
+    mutationFn: async (data: InsertBooking) => {
+      await apiRequest("POST", "/api/bookings", data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/bookings'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/dashboard/stats'] });
+      toast({
+        title: "Success",
+        description: "Guest checked in successfully",
+      });
+      onOpenChange(false);
+      form.reset();
+      setSelectedPropertyId("");
+    },
+    onError: (error: Error) => {
+      if (isUnauthorizedError(error)) {
+        toast({
+          title: "Unauthorized",
+          description: "You are logged out. Logging in again...",
+          variant: "destructive",
+        });
+        setTimeout(() => {
+          window.location.href = "/api/login";
+        }, 500);
+        return;
+      }
+      toast({
+        title: "Error",
+        description: "Failed to check in guest",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const onSubmit = (data: InsertBooking) => {
+    createBookingMutation.mutate(data);
+  };
+
+  const handlePropertyChange = (propertyId: string) => {
+    setSelectedPropertyId(propertyId);
+    form.setValue("propertyId", propertyId);
+    form.setValue("roomId", ""); // Reset room selection
+  };
+
+  const handleRoomChange = (roomId: string) => {
+    form.setValue("roomId", roomId);
+    const selectedRoom = availableRooms.find((room: any) => room.id === roomId);
+    if (selectedRoom) {
+      form.setValue("monthlyRent", selectedRoom.monthlyRent);
+      form.setValue("securityDeposit", selectedRoom.securityDeposit);
+    }
+  };
+
+  const monthlyRent = parseFloat(form.watch("monthlyRent") || "0");
+  const securityDeposit = parseFloat(form.watch("securityDeposit") || "0");
+  const totalAmount = monthlyRent + securityDeposit;
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-[700px]" data-testid="modal-check-in">
+        <DialogHeader>
+          <DialogTitle>Guest Check-in</DialogTitle>
+        </DialogHeader>
+        <Form {...form}>
+          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <FormField
+                control={form.control}
+                name="guestName"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Guest Name</FormLabel>
+                    <FormControl>
+                      <Input placeholder="Enter guest name" {...field} data-testid="input-guest-name" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="guestPhone"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Phone Number</FormLabel>
+                    <FormControl>
+                      <Input placeholder="+91 98765 43210" {...field} data-testid="input-guest-phone" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="guestEmail"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Email (Optional)</FormLabel>
+                    <FormControl>
+                      <Input type="email" placeholder="guest@example.com" {...field} data-testid="input-guest-email" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="checkInDate"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Check-in Date</FormLabel>
+                    <FormControl>
+                      <Input type="date" {...field} data-testid="input-checkin-date" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <FormField
+                control={form.control}
+                name="propertyId"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Property</FormLabel>
+                    <Select onValueChange={handlePropertyChange} value={field.value}>
+                      <FormControl>
+                        <SelectTrigger data-testid="select-property">
+                          <SelectValue placeholder="Select Property" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {properties.map((property: any) => (
+                          <SelectItem key={property.id} value={property.id}>
+                            {property.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="roomId"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Room Number</FormLabel>
+                    <Select onValueChange={handleRoomChange} value={field.value}>
+                      <FormControl>
+                        <SelectTrigger data-testid="select-room">
+                          <SelectValue placeholder="Select Room" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {availableRooms.map((room: any) => (
+                          <SelectItem key={room.id} value={room.id}>
+                            Room {room.roomNumber} ({room.totalBeds - room.occupiedBeds} beds available)
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <FormField
+                control={form.control}
+                name="idProofType"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>ID Proof Type</FormLabel>
+                    <Select onValueChange={field.onChange} value={field.value}>
+                      <FormControl>
+                        <SelectTrigger data-testid="select-id-type">
+                          <SelectValue placeholder="Select ID Type" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value="aadhaar">Aadhaar Card</SelectItem>
+                        <SelectItem value="pan">PAN Card</SelectItem>
+                        <SelectItem value="license">Driving License</SelectItem>
+                        <SelectItem value="passport">Passport</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="idProofNumber"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>ID Proof Number</FormLabel>
+                    <FormControl>
+                      <Input placeholder="Enter ID number" {...field} data-testid="input-id-number" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
+
+            <div className="border-t border-slate-200 pt-6">
+              <h3 className="text-lg font-semibold text-slate-900 mb-4">Payment Details</h3>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <FormField
+                  control={form.control}
+                  name="monthlyRent"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Monthly Rent</FormLabel>
+                      <FormControl>
+                        <Input 
+                          type="number" 
+                          placeholder="8000" 
+                          {...field} 
+                          data-testid="input-monthly-rent"
+                          readOnly
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="securityDeposit"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Security Deposit</FormLabel>
+                      <FormControl>
+                        <Input 
+                          type="number" 
+                          placeholder="16000" 
+                          {...field} 
+                          data-testid="input-security-deposit"
+                          readOnly
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="advanceAmount"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Total Amount</FormLabel>
+                      <FormControl>
+                        <Input 
+                          type="number" 
+                          value={totalAmount.toString()}
+                          readOnly
+                          className="bg-slate-100"
+                          data-testid="input-total-amount"
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+            </div>
+
+            <div className="flex justify-end space-x-3 pt-6 border-t border-slate-200">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => onOpenChange(false)}
+                data-testid="button-cancel-checkin"
+              >
+                Cancel
+              </Button>
+              <Button 
+                type="submit" 
+                disabled={createBookingMutation.isPending}
+                data-testid="button-complete-checkin"
+              >
+                {createBookingMutation.isPending ? "Processing..." : "Complete Check-in"}
+              </Button>
+            </div>
+          </form>
+        </Form>
+      </DialogContent>
+    </Dialog>
+  );
+}

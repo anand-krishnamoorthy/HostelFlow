@@ -1,0 +1,71 @@
+# Overview
+
+HostelHub is a comprehensive hostel management system built as a full-stack web application. The system handles the complete lifecycle of hostel operations including property management, lead tracking, booking management, guest services, payment processing, and complaint resolution. The application features a React-based frontend with a modern UI design system and an Express.js backend with PostgreSQL database integration.
+
+# User Preferences
+
+Preferred communication style: Simple, everyday language.
+
+# System Architecture
+
+## Frontend Architecture
+- **Framework**: React with TypeScript for type safety and better developer experience
+- **Routing**: Wouter for lightweight client-side routing
+- **State Management**: TanStack React Query for server state management and caching
+- **UI Components**: shadcn/ui component library built on Radix UI primitives
+- **Styling**: Tailwind CSS with custom design tokens and CSS variables for theming
+- **Forms**: React Hook Form with Zod schema validation for type-safe form handling
+- **Build Tool**: Vite for fast development and optimized production builds
+
+## Backend Architecture
+- **Framework**: Express.js with TypeScript for the REST API server
+- **Database ORM**: Drizzle ORM for type-safe database operations and schema management
+- **Authentication**: Replit Auth integration with OpenID Connect for secure user authentication
+- **Session Management**: Express sessions with PostgreSQL session storage
+- **API Design**: RESTful endpoints with standardized request/response patterns
+- **Middleware**: Custom logging, error handling, and authentication middleware
+
+## Database Design
+- **Database**: PostgreSQL with connection pooling via Neon serverless
+- **Schema Management**: Drizzle Kit for database migrations and schema synchronization
+- **Core Entities**: Users, Properties, Rooms, Leads, Bookings, Payments, and Complaints
+- **Relationships**: Foreign key constraints maintaining data integrity across entities
+- **Session Storage**: Dedicated sessions table for authentication state persistence
+
+## Authentication & Authorization
+- **Provider**: Replit Auth using OpenID Connect protocol
+- **Session Strategy**: Server-side sessions with PostgreSQL storage
+- **Security**: HTTP-only cookies with secure flags and CSRF protection
+- **User Management**: Automatic user creation and profile synchronization
+- **Route Protection**: Middleware-based authentication checks for protected endpoints
+
+## Project Structure
+- **Monorepo**: Client, server, and shared code in a single repository
+- **Shared Types**: Common TypeScript interfaces and Zod schemas in `/shared`
+- **Path Aliases**: TypeScript path mapping for clean imports (`@/` for client, `@shared/` for shared)
+- **Development**: Hot module replacement in development with production-optimized builds
+
+# External Dependencies
+
+## Database Services
+- **Neon Database**: Serverless PostgreSQL hosting with connection pooling
+- **Database URL**: Environment variable configuration for database connections
+
+## Authentication Services
+- **Replit Auth**: OAuth 2.0/OpenID Connect authentication provider
+- **Session Storage**: PostgreSQL-based session management with connect-pg-simple
+
+## UI/UX Libraries
+- **Radix UI**: Accessible component primitives for complex UI components
+- **Lucide React**: Icon library for consistent iconography
+- **Tailwind CSS**: Utility-first CSS framework with custom design system
+
+## Development Tools
+- **TypeScript**: Static type checking across frontend and backend
+- **ESBuild**: Fast JavaScript bundler for production builds
+- **PostCSS**: CSS processing with Tailwind CSS and Autoprefixer plugins
+
+## Runtime Environment
+- **Node.js**: Server runtime with ES modules support
+- **Replit Platform**: Deployment platform with integrated development environment
+- **Environment Variables**: Configuration for database, authentication, and session secrets

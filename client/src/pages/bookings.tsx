@@ -1,0 +1,335 @@
+import { useState, useEffect } from "react";
+import { useAuth } from "@/hooks/useAuth";
+import { useToast } from "@/hooks/use-toast";
+import { useQuery } from "@tanstack/react-query";
+import { Sidebar } from "@/components/layout/sidebar";
+import { Header } from "@/components/layout/header";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { CalendarDays, Plus, Search, LogIn, LogOut, Calendar } from "lucide-react";
+import { CheckInModal } from "@/components/modals/check-in-modal";
+import { isUnauthorizedError } from "@/lib/authUtils";
+
+export default function Bookings() {
+  const { toast } = useToast();
+  const { isAuthenticated, isLoading } = useAuth();
+  const [showCheckInModal, setShowCheckInModal] = useState(false);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
+
+  // Redirect to login if not authenticated
+  useEffect(() => {
+    if (!isLoading && !isAuthenticated) {
+      toast({
+        title: "Unauthorized",
+        description: "You are logged out. Logging in again...",
+        variant: "destructive",
+      });
+      setTimeout(() => {
+        window.location.href = "/api/login";
+      }, 500);
+      return;
+    }
+  }, [isAuthenticated, isLoading, toast]);
+
+  const { data: bookings = [], isLoading: bookingsLoading } = useQuery({
+    queryKey: ['/api/bookings'],
+    enabled: isAuthenticated,
+    onError: (error: Error) => {
+      if (isUnauthorizedError(error)) {
+        toast({
+          title: "Unauthorized",
+          description: "You are logged out. Logging in again...",
+          variant: "destructive",
+        });
+        setTimeout(() => {
+          window.location.href = "/api/login";
+        }, 500);
+        return;
+      }
+    },
+  });
+
+  // Filter bookings based on search and status
+  const filteredBookings = bookings.filter((booking: any) => {
+    const matchesSearch = booking.guestName.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                         booking.guestPhone.includes(searchTerm) ||
+                         booking.guestEmail?.toLowerCase().includes(searchTerm.toLowerCase());
+    const matchesStatus = statusFilter === "all" || booking.status === statusFilter;
+    return matchesSearch && matchesStatus;
+  });
+
+  // Booking stats
+  const bookingStats = {
+    active: bookings.filter((booking: any) => booking.status === 'active').length,
+    checkoutNotice: bookings.filter((booking: any) => booking.status === 'checkout_notice').length,
+    checkedOut: bookings.filter((booking: any) => booking.status === 'checked_out').length,
+    total: bookings.length,
+  };
+
+  const getStatusBadgeVariant = (status: string) => {
+    switch (status) {
+      case 'active':
+        return 'default';
+      case 'checkout_notice':
+        return 'secondary';
+      case 'checked_out':
+        return 'outline';
+      default:
+        return 'secondary';
+    }
+  };
+
+  const getStatusIcon = (status: string) => {
+    switch (status) {
+      case 'active':
+        return <LogIn className="h-4 w-4" />;
+      case 'checkout_notice':
+        return <Calendar className="h-4 w-4" />;
+      case 'checked_out':
+        return <LogOut className="h-4 w-4" />;
+      default:
+        return <CalendarDays className="h-4 w-4" />;
+    }
+  };
+
+  if (isLoading) {
+    return (
+      <div className="flex h-screen items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto"></div>
+          <p className="mt-4 text-slate-600">Loading...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!isAuthenticated) {
+    return null;
+  }
+
+  return (
+    <div className="flex h-screen bg-slate-50">
+      <Sidebar />
+      
+      <main className="flex-1 overflow-y-auto">
+        <Header 
+          title="Bookings & Check-ins"
+          subtitle="Manage guest bookings, check-ins, and check-outs"
+          action={
+            <Button onClick={() => setShowCheckInModal(true)} data-testid="button-new-checkin">
+              <Plus className="mr-2 h-4 w-4" />
+              New Check-in
+            </Button>
+          }
+        />
+
+        <div className="p-6">
+          {/* Booking Stats */}
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+            <Card>
+              <CardContent className="p-6">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-slate-600 text-sm font-medium">Active Bookings</p>
+                    <p className="text-3xl font-bold text-slate-900 mt-1" data-testid="text-active-bookings">
+                      {bookingStats.active}
+                    </p>
+                  </div>
+                  <div className="w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center">
+                    <LogIn className="text-green-600 text-xl" />
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardContent className="p-6">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-slate-600 text-sm font-medium">Notice Period</p>
+                    <p className="text-3xl font-bold text-slate-900 mt-1" data-testid="text-notice-bookings">
+                      {bookingStats.checkoutNotice}
+                    </p>
+                  </div>
+                  <div className="w-12 h-12 bg-yellow-100 rounded-lg flex items-center justify-center">
+                    <Calendar className="text-yellow-600 text-xl" />
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardContent className="p-6">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-slate-600 text-sm font-medium">Checked Out</p>
+                    <p className="text-3xl font-bold text-slate-900 mt-1" data-testid="text-checkout-bookings">
+                      {bookingStats.checkedOut}
+                    </p>
+                  </div>
+                  <div className="w-12 h-12 bg-slate-100 rounded-lg flex items-center justify-center">
+                    <LogOut className="text-slate-600 text-xl" />
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardContent className="p-6">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-slate-600 text-sm font-medium">Total Bookings</p>
+                    <p className="text-3xl font-bold text-slate-900 mt-1" data-testid="text-total-bookings">
+                      {bookingStats.total}
+                    </p>
+                  </div>
+                  <div className="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center">
+                    <CalendarDays className="text-primary text-xl" />
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Filters */}
+          <Card className="mb-6">
+            <CardContent className="p-6">
+              <div className="flex flex-col md:flex-row gap-4">
+                <div className="flex-1">
+                  <div className="relative">
+                    <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-slate-400 h-4 w-4" />
+                    <Input
+                      placeholder="Search bookings by guest name, phone, or email..."
+                      value={searchTerm}
+                      onChange={(e) => setSearchTerm(e.target.value)}
+                      className="pl-10"
+                      data-testid="input-search-bookings"
+                    />
+                  </div>
+                </div>
+                <Select value={statusFilter} onValueChange={setStatusFilter}>
+                  <SelectTrigger className="w-full md:w-48" data-testid="select-status-filter">
+                    <SelectValue placeholder="Filter by status" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Statuses</SelectItem>
+                    <SelectItem value="active">Active</SelectItem>
+                    <SelectItem value="checkout_notice">Notice Period</SelectItem>
+                    <SelectItem value="checked_out">Checked Out</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Bookings Table */}
+          <Card>
+            <CardHeader>
+              <CardTitle>All Bookings ({filteredBookings.length})</CardTitle>
+            </CardHeader>
+            <CardContent>
+              {bookingsLoading ? (
+                <div className="space-y-4">
+                  {[...Array(5)].map((_, i) => (
+                    <div key={i} className="animate-pulse">
+                      <div className="h-4 bg-slate-200 rounded w-full mb-2"></div>
+                      <div className="h-3 bg-slate-200 rounded w-3/4"></div>
+                    </div>
+                  ))}
+                </div>
+              ) : filteredBookings.length === 0 ? (
+                <div className="text-center py-12">
+                  <CalendarDays className="h-16 w-16 mx-auto text-slate-300 mb-4" />
+                  <h3 className="text-lg font-semibold text-slate-900 mb-2">
+                    {searchTerm || statusFilter !== "all" ? "No bookings found" : "No bookings available"}
+                  </h3>
+                  <p className="text-slate-600 mb-6">
+                    {searchTerm || statusFilter !== "all" 
+                      ? "Try adjusting your filters to see more results"
+                      : "Start by checking in your first guest"
+                    }
+                  </p>
+                  {!searchTerm && statusFilter === "all" && (
+                    <Button onClick={() => setShowCheckInModal(true)} data-testid="button-first-checkin">
+                      <Plus className="mr-2 h-4 w-4" />
+                      First Check-in
+                    </Button>
+                  )}
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Guest Name</TableHead>
+                        <TableHead>Contact</TableHead>
+                        <TableHead>Room</TableHead>
+                        <TableHead>Check-in Date</TableHead>
+                        <TableHead>Monthly Rent</TableHead>
+                        <TableHead>Status</TableHead>
+                        <TableHead>Actions</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {filteredBookings.map((booking: any) => (
+                        <TableRow key={booking.id} data-testid={`row-booking-${booking.id}`}>
+                          <TableCell className="font-medium" data-testid={`text-guest-name-${booking.id}`}>
+                            {booking.guestName}
+                          </TableCell>
+                          <TableCell>
+                            <div className="space-y-1">
+                              <p className="text-sm" data-testid={`text-guest-phone-${booking.id}`}>
+                                {booking.guestPhone}
+                              </p>
+                              {booking.guestEmail && (
+                                <p className="text-xs text-slate-500" data-testid={`text-guest-email-${booking.id}`}>
+                                  {booking.guestEmail}
+                                </p>
+                              )}
+                            </div>
+                          </TableCell>
+                          <TableCell data-testid={`text-room-${booking.id}`}>
+                            {/* This would need room info from a join query */}
+                            Room ID: {booking.roomId}
+                          </TableCell>
+                          <TableCell className="text-sm" data-testid={`text-checkin-date-${booking.id}`}>
+                            {new Date(booking.checkInDate).toLocaleDateString()}
+                          </TableCell>
+                          <TableCell className="font-medium" data-testid={`text-monthly-rent-${booking.id}`}>
+                            ₹{parseFloat(booking.monthlyRent).toLocaleString()}
+                          </TableCell>
+                          <TableCell>
+                            <Badge 
+                              variant={getStatusBadgeVariant(booking.status)}
+                              className="flex items-center gap-1 w-fit"
+                              data-testid={`badge-booking-status-${booking.id}`}
+                            >
+                              {getStatusIcon(booking.status)}
+                              {booking.status.replace('_', ' ')}
+                            </Badge>
+                          </TableCell>
+                          <TableCell>
+                            <Button variant="outline" size="sm" data-testid={`button-view-booking-${booking.id}`}>
+                              View
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      </main>
+
+      <CheckInModal open={showCheckInModal} onOpenChange={setShowCheckInModal} />
+    </div>
+  );
+}

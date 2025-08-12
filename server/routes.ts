@@ -1,0 +1,298 @@
+import type { Express } from "express";
+import { createServer, type Server } from "http";
+import { storage } from "./storage";
+import { setupAuth, isAuthenticated } from "./replitAuth";
+import { 
+  insertPropertySchema,
+  insertRoomSchema,
+  insertLeadSchema,
+  insertBookingSchema,
+  insertPaymentSchema,
+  insertComplaintSchema 
+} from "@shared/schema";
+
+export async function registerRoutes(app: Express): Promise<Server> {
+  // Auth middleware
+  await setupAuth(app);
+
+  // Auth routes
+  app.get('/api/auth/user', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const user = await storage.getUser(userId);
+      res.json(user);
+    } catch (error) {
+      console.error("Error fetching user:", error);
+      res.status(500).json({ message: "Failed to fetch user" });
+    }
+  });
+
+  // Dashboard routes
+  app.get('/api/dashboard/stats', isAuthenticated, async (req, res) => {
+    try {
+      const stats = await storage.getDashboardStats();
+      res.json(stats);
+    } catch (error) {
+      console.error("Error fetching dashboard stats:", error);
+      res.status(500).json({ message: "Failed to fetch dashboard stats" });
+    }
+  });
+
+  // Property routes
+  app.get('/api/properties', isAuthenticated, async (req, res) => {
+    try {
+      const properties = await storage.getProperties();
+      res.json(properties);
+    } catch (error) {
+      console.error("Error fetching properties:", error);
+      res.status(500).json({ message: "Failed to fetch properties" });
+    }
+  });
+
+  app.get('/api/properties/:id', isAuthenticated, async (req, res) => {
+    try {
+      const property = await storage.getProperty(req.params.id);
+      if (!property) {
+        return res.status(404).json({ message: "Property not found" });
+      }
+      res.json(property);
+    } catch (error) {
+      console.error("Error fetching property:", error);
+      res.status(500).json({ message: "Failed to fetch property" });
+    }
+  });
+
+  app.post('/api/properties', isAuthenticated, async (req: any, res) => {
+    try {
+      const data = insertPropertySchema.parse(req.body);
+      data.managerId = req.user.claims.sub;
+      const property = await storage.createProperty(data);
+      res.status(201).json(property);
+    } catch (error) {
+      console.error("Error creating property:", error);
+      res.status(400).json({ message: "Failed to create property" });
+    }
+  });
+
+  app.patch('/api/properties/:id', isAuthenticated, async (req, res) => {
+    try {
+      const data = insertPropertySchema.partial().parse(req.body);
+      const property = await storage.updateProperty(req.params.id, data);
+      res.json(property);
+    } catch (error) {
+      console.error("Error updating property:", error);
+      res.status(400).json({ message: "Failed to update property" });
+    }
+  });
+
+  // Room routes
+  app.get('/api/rooms', isAuthenticated, async (req, res) => {
+    try {
+      const propertyId = req.query.propertyId as string;
+      const rooms = await storage.getRooms(propertyId);
+      res.json(rooms);
+    } catch (error) {
+      console.error("Error fetching rooms:", error);
+      res.status(500).json({ message: "Failed to fetch rooms" });
+    }
+  });
+
+  app.get('/api/rooms/available/:propertyId', isAuthenticated, async (req, res) => {
+    try {
+      const rooms = await storage.getAvailableRooms(req.params.propertyId);
+      res.json(rooms);
+    } catch (error) {
+      console.error("Error fetching available rooms:", error);
+      res.status(500).json({ message: "Failed to fetch available rooms" });
+    }
+  });
+
+  app.post('/api/rooms', isAuthenticated, async (req, res) => {
+    try {
+      const data = insertRoomSchema.parse(req.body);
+      const room = await storage.createRoom(data);
+      res.status(201).json(room);
+    } catch (error) {
+      console.error("Error creating room:", error);
+      res.status(400).json({ message: "Failed to create room" });
+    }
+  });
+
+  app.patch('/api/rooms/:id', isAuthenticated, async (req, res) => {
+    try {
+      const data = insertRoomSchema.partial().parse(req.body);
+      const room = await storage.updateRoom(req.params.id, data);
+      res.json(room);
+    } catch (error) {
+      console.error("Error updating room:", error);
+      res.status(400).json({ message: "Failed to update room" });
+    }
+  });
+
+  // Lead routes
+  app.get('/api/leads', isAuthenticated, async (req, res) => {
+    try {
+      const leads = await storage.getLeads();
+      res.json(leads);
+    } catch (error) {
+      console.error("Error fetching leads:", error);
+      res.status(500).json({ message: "Failed to fetch leads" });
+    }
+  });
+
+  app.get('/api/leads/status/:status', isAuthenticated, async (req, res) => {
+    try {
+      const leads = await storage.getLeadsByStatus(req.params.status);
+      res.json(leads);
+    } catch (error) {
+      console.error("Error fetching leads by status:", error);
+      res.status(500).json({ message: "Failed to fetch leads by status" });
+    }
+  });
+
+  app.post('/api/leads', isAuthenticated, async (req: any, res) => {
+    try {
+      const data = insertLeadSchema.parse(req.body);
+      data.assignedTo = req.user.claims.sub;
+      const lead = await storage.createLead(data);
+      res.status(201).json(lead);
+    } catch (error) {
+      console.error("Error creating lead:", error);
+      res.status(400).json({ message: "Failed to create lead" });
+    }
+  });
+
+  app.patch('/api/leads/:id', isAuthenticated, async (req, res) => {
+    try {
+      const data = insertLeadSchema.partial().parse(req.body);
+      const lead = await storage.updateLead(req.params.id, data);
+      res.json(lead);
+    } catch (error) {
+      console.error("Error updating lead:", error);
+      res.status(400).json({ message: "Failed to update lead" });
+    }
+  });
+
+  // Booking routes
+  app.get('/api/bookings', isAuthenticated, async (req, res) => {
+    try {
+      const bookings = await storage.getBookings();
+      res.json(bookings);
+    } catch (error) {
+      console.error("Error fetching bookings:", error);
+      res.status(500).json({ message: "Failed to fetch bookings" });
+    }
+  });
+
+  app.get('/api/bookings/active', isAuthenticated, async (req, res) => {
+    try {
+      const bookings = await storage.getActiveBookings();
+      res.json(bookings);
+    } catch (error) {
+      console.error("Error fetching active bookings:", error);
+      res.status(500).json({ message: "Failed to fetch active bookings" });
+    }
+  });
+
+  app.post('/api/bookings', isAuthenticated, async (req, res) => {
+    try {
+      const data = insertBookingSchema.parse(req.body);
+      const booking = await storage.createBooking(data);
+      
+      // Update room occupancy
+      const room = await storage.getRoom(data.roomId);
+      if (room) {
+        await storage.updateRoom(data.roomId, {
+          occupiedBeds: room.occupiedBeds + 1
+        });
+      }
+      
+      res.status(201).json(booking);
+    } catch (error) {
+      console.error("Error creating booking:", error);
+      res.status(400).json({ message: "Failed to create booking" });
+    }
+  });
+
+  app.patch('/api/bookings/:id', isAuthenticated, async (req, res) => {
+    try {
+      const data = insertBookingSchema.partial().parse(req.body);
+      const booking = await storage.updateBooking(req.params.id, data);
+      res.json(booking);
+    } catch (error) {
+      console.error("Error updating booking:", error);
+      res.status(400).json({ message: "Failed to update booking" });
+    }
+  });
+
+  // Payment routes
+  app.get('/api/payments', isAuthenticated, async (req, res) => {
+    try {
+      const bookingId = req.query.bookingId as string;
+      const payments = await storage.getPayments(bookingId);
+      res.json(payments);
+    } catch (error) {
+      console.error("Error fetching payments:", error);
+      res.status(500).json({ message: "Failed to fetch payments" });
+    }
+  });
+
+  app.post('/api/payments', isAuthenticated, async (req: any, res) => {
+    try {
+      const data = insertPaymentSchema.parse(req.body);
+      data.collectedBy = req.user.claims.sub;
+      const payment = await storage.createPayment(data);
+      res.status(201).json(payment);
+    } catch (error) {
+      console.error("Error creating payment:", error);
+      res.status(400).json({ message: "Failed to create payment" });
+    }
+  });
+
+  // Complaint routes
+  app.get('/api/complaints', isAuthenticated, async (req, res) => {
+    try {
+      const complaints = await storage.getComplaints();
+      res.json(complaints);
+    } catch (error) {
+      console.error("Error fetching complaints:", error);
+      res.status(500).json({ message: "Failed to fetch complaints" });
+    }
+  });
+
+  app.get('/api/complaints/status/:status', isAuthenticated, async (req, res) => {
+    try {
+      const complaints = await storage.getComplaintsByStatus(req.params.status);
+      res.json(complaints);
+    } catch (error) {
+      console.error("Error fetching complaints by status:", error);
+      res.status(500).json({ message: "Failed to fetch complaints by status" });
+    }
+  });
+
+  app.post('/api/complaints', isAuthenticated, async (req: any, res) => {
+    try {
+      const data = insertComplaintSchema.parse(req.body);
+      data.assignedTo = req.user.claims.sub;
+      const complaint = await storage.createComplaint(data);
+      res.status(201).json(complaint);
+    } catch (error) {
+      console.error("Error creating complaint:", error);
+      res.status(400).json({ message: "Failed to create complaint" });
+    }
+  });
+
+  app.patch('/api/complaints/:id', isAuthenticated, async (req, res) => {
+    try {
+      const data = insertComplaintSchema.partial().parse(req.body);
+      const complaint = await storage.updateComplaint(req.params.id, data);
+      res.json(complaint);
+    } catch (error) {
+      console.error("Error updating complaint:", error);
+      res.status(400).json({ message: "Failed to update complaint" });
+    }
+  });
+
+  const httpServer = createServer(app);
+  return httpServer;
+}
