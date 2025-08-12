@@ -307,6 +307,117 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Invoice routes
+  app.get('/api/invoices', isAuthenticated, async (req, res) => {
+    try {
+      const { propertyId } = req.query;
+      let invoices;
+      
+      if (propertyId) {
+        invoices = await storage.getInvoicesByProperty(propertyId as string);
+      } else {
+        invoices = await storage.getInvoices();
+      }
+      
+      res.json(invoices);
+    } catch (error) {
+      console.error('Error fetching invoices:', error);
+      res.status(500).json({ message: 'Failed to fetch invoices' });
+    }
+  });
+
+  app.get('/api/invoices/:id', isAuthenticated, async (req, res) => {
+    try {
+      const { id } = req.params;
+      const invoice = await storage.getInvoiceById(id);
+      
+      if (!invoice) {
+        return res.status(404).json({ message: 'Invoice not found' });
+      }
+      
+      const items = await storage.getInvoiceItems(id);
+      res.json({ ...invoice, items });
+    } catch (error) {
+      console.error('Error fetching invoice:', error);
+      res.status(500).json({ message: 'Failed to fetch invoice' });
+    }
+  });
+
+  app.post('/api/invoices/generate', isAuthenticated, async (req, res) => {
+    try {
+      const { propertyId, month } = req.body;
+      
+      if (!propertyId || !month) {
+        return res.status(400).json({ message: 'Property ID and month are required' });
+      }
+      
+      const invoice = await storage.generateMonthlyInvoice(propertyId, month);
+      res.status(201).json(invoice);
+    } catch (error) {
+      console.error('Error generating invoice:', error);
+      res.status(500).json({ message: 'Failed to generate invoice' });
+    }
+  });
+
+  app.patch('/api/invoices/:id/status', isAuthenticated, async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { status } = req.body;
+      
+      if (!['draft', 'sent', 'paid', 'overdue'].includes(status)) {
+        return res.status(400).json({ message: 'Invalid status' });
+      }
+      
+      const updatedInvoice = await storage.updateInvoiceStatus(id, status);
+      res.json(updatedInvoice);
+    } catch (error) {
+      console.error('Error updating invoice status:', error);
+      res.status(500).json({ message: 'Failed to update invoice status' });
+    }
+  });
+
+  // Electricity Charges routes
+  app.get('/api/electricity-charges', isAuthenticated, async (req, res) => {
+    try {
+      const { roomId } = req.query;
+      let charges;
+      
+      if (roomId) {
+        charges = await storage.getElectricityChargesByRoom(roomId as string);
+      } else {
+        charges = await storage.getElectricityCharges();
+      }
+      
+      res.json(charges);
+    } catch (error) {
+      console.error('Error fetching electricity charges:', error);
+      res.status(500).json({ message: 'Failed to fetch electricity charges' });
+    }
+  });
+
+  app.post('/api/electricity-charges', isAuthenticated, async (req, res) => {
+    try {
+      const chargeData = req.body;
+      const newCharge = await storage.createElectricityCharge(chargeData);
+      res.status(201).json(newCharge);
+    } catch (error) {
+      console.error('Error creating electricity charge:', error);
+      res.status(500).json({ message: 'Failed to create electricity charge' });
+    }
+  });
+
+  app.put('/api/electricity-charges/:id', isAuthenticated, async (req, res) => {
+    try {
+      const { id } = req.params;
+      const updates = req.body;
+      const updatedCharge = await storage.updateElectricityCharge(id, updates);
+      res.json(updatedCharge);
+    } catch (error) {
+      console.error('Error updating electricity charge:', error);
+      res.status(500).json({ message: 'Failed to update electricity charge' });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }

@@ -6,6 +6,9 @@ import {
   bookings,
   payments,
   complaints,
+  invoices,
+  invoiceItems,
+  electricityCharges,
   type User,
   type UpsertUser,
   type Property,
@@ -20,6 +23,12 @@ import {
   type InsertPayment,
   type Complaint,
   type InsertComplaint,
+  type Invoice,
+  type InsertInvoice,
+  type InvoiceItem,
+  type InsertInvoiceItem,
+  type ElectricityCharge,
+  type InsertElectricityCharge,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and, sql, count } from "drizzle-orm";
@@ -300,6 +309,151 @@ export class DatabaseStorage implements IStorage {
       totalBeds,
       occupiedBeds,
     };
+  }
+
+  // Invoice operations
+  async createInvoice(invoice: InsertInvoice): Promise<Invoice> {
+    const [newInvoice] = await db.insert(invoices).values(invoice).returning();
+    return newInvoice;
+  }
+
+  async getInvoices(): Promise<Invoice[]> {
+    return db.select().from(invoices).orderBy(desc(invoices.createdAt));
+  }
+
+  async getInvoicesByProperty(propertyId: string): Promise<Invoice[]> {
+    return db.select().from(invoices)
+      .where(eq(invoices.propertyId, propertyId))
+      .orderBy(desc(invoices.createdAt));
+  }
+
+  async getInvoiceById(id: string): Promise<Invoice | undefined> {
+    const [invoice] = await db.select().from(invoices).where(eq(invoices.id, id));
+    return invoice;
+  }
+
+  async updateInvoiceStatus(id: string, status: string): Promise<Invoice> {
+    const updateData: any = { status, updatedAt: new Date() };
+    if (status === 'paid') updateData.paidAt = new Date();
+
+    const [updatedInvoice] = await db.update(invoices)
+      .set(updateData)
+      .where(eq(invoices.id, id))
+      .returning();
+    return updatedInvoice;
+  }
+
+  // Invoice Item operations
+  async createInvoiceItem(item: InsertInvoiceItem): Promise<InvoiceItem> {
+    const [newItem] = await db.insert(invoiceItems).values(item).returning();
+    return newItem;
+  }
+
+  async getInvoiceItems(invoiceId: string): Promise<InvoiceItem[]> {
+    return db.select().from(invoiceItems).where(eq(invoiceItems.invoiceId, invoiceId));
+  }
+
+  // Electricity Charges operations
+  async createElectricityCharge(charge: InsertElectricityCharge): Promise<ElectricityCharge> {
+    const [newCharge] = await db.insert(electricityCharges).values(charge).returning();
+    return newCharge;
+  }
+
+  async getElectricityCharges(): Promise<ElectricityCharge[]> {
+    return db.select().from(electricityCharges).where(eq(electricityCharges.isActive, true));
+  }
+
+  async getElectricityChargesByRoom(roomId: string): Promise<ElectricityCharge[]> {
+    return db.select().from(electricityCharges)
+      .where(and(eq(electricityCharges.roomId, roomId), eq(electricityCharges.isActive, true)));
+  }
+
+  async updateElectricityCharge(id: string, updates: Partial<InsertElectricityCharge>): Promise<ElectricityCharge> {
+    const [updatedCharge] = await db.update(electricityCharges)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(electricityCharges.id, id))
+      .returning();
+    return updatedCharge;
+  }
+
+  // Generate monthly invoice for a property
+  async generateMonthlyInvoice(propertyId: string, month: string): Promise<Invoice> {
+    // Get all active bookings for the property
+    const activeBookings = await db.select().from(bookings)
+      .where(and(eq(bookings.propertyId, propertyId), eq(bookings.status, 'active')));
+
+    // Generate invoice number
+    const invoiceNumber = `INV-${month.replace('-', '')}-${Date.now()}`;
+    
+    // Calculate due date (15 days from creation)
+    const dueDate = new Date();
+    dueDate.setDate(dueDate.getDate() + 15);
+
+    // Create invoice
+    const [invoice] = await db.insert(invoices).values({
+      propertyId,
+      invoiceNumber,
+      invoiceMonth: month,
+      totalAmount: '0', // Will be calculated after adding items
+      dueDate,
+      status: 'draft',
+    }).returning();
+
+    let totalAmount = 0;
+
+    // Add rent charges for each booking
+    for (const booking of activeBookings) {
+      const rentItem = await this.createInvoiceItem({
+        invoiceId: invoice.id,
+        bookingId: booking.id,
+        roomId: booking.roomId,
+        itemType: 'rent',
+        description: `Monthly rent for ${booking.guestName}`,
+        quantity: '1',
+        unitRate: booking.monthlyRent.toString(),
+        amount: booking.monthlyRent.toString(),
+      });
+      totalAmount += parseFloat(booking.monthlyRent.toString());
+
+      // Check for electricity charges
+      const electricityCharge = await db.select().from(electricityCharges)
+        .where(and(
+          eq(electricityCharges.roomId, booking.roomId),
+          eq(electricityCharges.bookingId, booking.id),
+          eq(electricityCharges.isActive, true)
+        ));
+
+      if (electricityCharge.length > 0) {
+        const charge = electricityCharge[0];
+        let electricityAmount = parseFloat(charge.baseElectricityCharge?.toString() || '0');
+        
+        if (charge.hasAC) {
+          electricityAmount += parseFloat(charge.acChargePerMonth?.toString() || '0');
+        }
+
+        if (electricityAmount > 0) {
+          await this.createInvoiceItem({
+            invoiceId: invoice.id,
+            bookingId: booking.id,
+            roomId: booking.roomId,
+            itemType: 'electricity',
+            description: `Electricity charges for ${booking.guestName}${charge.hasAC ? ' (with AC)' : ''}`,
+            quantity: '1',
+            unitRate: electricityAmount.toString(),
+            amount: electricityAmount.toString(),
+          });
+          totalAmount += electricityAmount;
+        }
+      }
+    }
+
+    // Update invoice total
+    const [updatedInvoice] = await db.update(invoices)
+      .set({ totalAmount: totalAmount.toString() })
+      .where(eq(invoices.id, invoice.id))
+      .returning();
+
+    return updatedInvoice;
   }
 }
 

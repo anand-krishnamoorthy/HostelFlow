@@ -1,0 +1,300 @@
+import { useState } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Input } from "@/components/ui/input";
+import { FileText, Download, Plus, Calendar, IndianRupee } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
+import { queryClient, apiRequest } from "@/lib/queryClient";
+
+interface Invoice {
+  id: string;
+  propertyId: string;
+  invoiceNumber: string;
+  invoiceMonth: string;
+  totalAmount: string;
+  status: string;
+  dueDate: string;
+  paidAt?: string;
+  createdAt: string;
+  property?: any;
+}
+
+interface InvoiceItem {
+  id: string;
+  itemType: string;
+  description: string;
+  quantity: string;
+  unitRate: string;
+  amount: string;
+}
+
+export default function InvoicesPage() {
+  const { toast } = useToast();
+  const [selectedPropertyId, setSelectedPropertyId] = useState<string>("");
+  const [selectedMonth, setSelectedMonth] = useState<string>("");
+  const [selectedInvoice, setSelectedInvoice] = useState<Invoice | null>(null);
+
+  const { data: properties = [] } = useQuery({
+    queryKey: ['/api/properties'],
+  });
+
+  const { data: invoices = [], isLoading } = useQuery<Invoice[]>({
+    queryKey: ['/api/invoices'],
+  });
+
+  const generateInvoiceMutation = useMutation({
+    mutationFn: async (data: { propertyId: string; month: string }) => {
+      await apiRequest('POST', '/api/invoices/generate', data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/invoices'] });
+      toast({
+        title: "Invoice Generated",
+        description: "Monthly invoice has been generated successfully.",
+      });
+      setSelectedPropertyId("");
+      setSelectedMonth("");
+    },
+    onError: (error) => {
+      toast({
+        title: "Generation Failed",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
+  const updateStatusMutation = useMutation({
+    mutationFn: async (data: { id: string; status: string }) => {
+      await apiRequest('PATCH', `/api/invoices/${data.id}/status`, { status: data.status });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/invoices'] });
+      toast({
+        title: "Status Updated",
+        description: "Invoice status has been updated successfully.",
+      });
+    },
+    onError: (error) => {
+      toast({
+        title: "Update Failed",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
+  const getStatusColor = (status: string) => {
+    switch (status) {
+      case 'paid':
+        return 'bg-green-100 text-green-800';
+      case 'sent':
+        return 'bg-blue-100 text-blue-800';
+      case 'overdue':
+        return 'bg-red-100 text-red-800';
+      default:
+        return 'bg-gray-100 text-gray-800';
+    }
+  };
+
+  const formatCurrency = (amount: string) => {
+    return new Intl.NumberFormat('en-IN', {
+      style: 'currency',
+      currency: 'INR'
+    }).format(parseFloat(amount));
+  };
+
+  const getCurrentMonth = () => {
+    return new Date().toISOString().slice(0, 7); // YYYY-MM format
+  };
+
+  const handleGenerateInvoice = () => {
+    if (!selectedPropertyId || !selectedMonth) {
+      toast({
+        title: "Missing Information",
+        description: "Please select both property and month.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    generateInvoiceMutation.mutate({
+      propertyId: selectedPropertyId,
+      month: selectedMonth
+    });
+  };
+
+  return (
+    <div className="p-6 space-y-6">
+      <div className="flex justify-between items-center">
+        <div>
+          <h1 className="text-3xl font-bold text-slate-900" data-testid="text-page-title">
+            Invoice Management
+          </h1>
+          <p className="text-slate-600 mt-2">
+            Generate and manage monthly invoices for properties
+          </p>
+        </div>
+      </div>
+
+      {/* Generate Invoice Section */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Plus className="h-5 w-5" />
+            Generate Monthly Invoice
+          </CardTitle>
+          <CardDescription>
+            Create invoices for all active tenants in a property for a specific month
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="flex flex-col md:flex-row gap-4 items-end">
+            <div className="flex-1">
+              <label className="block text-sm font-medium mb-2">Property</label>
+              <Select value={selectedPropertyId} onValueChange={setSelectedPropertyId}>
+                <SelectTrigger data-testid="select-property">
+                  <SelectValue placeholder="Select property" />
+                </SelectTrigger>
+                <SelectContent>
+                  {properties.map((property: any) => (
+                    <SelectItem key={property.id} value={property.id}>
+                      {property.name} - {property.city}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            
+            <div className="flex-1">
+              <label className="block text-sm font-medium mb-2">Month</label>
+              <Input
+                type="month"
+                value={selectedMonth}
+                onChange={(e) => setSelectedMonth(e.target.value)}
+                data-testid="input-invoice-month"
+                max={getCurrentMonth()}
+              />
+            </div>
+            
+            <Button 
+              onClick={handleGenerateInvoice}
+              disabled={generateInvoiceMutation.isPending}
+              data-testid="button-generate-invoice"
+            >
+              {generateInvoiceMutation.isPending ? "Generating..." : "Generate Invoice"}
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Invoices List */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <FileText className="h-5 w-5" />
+            Generated Invoices
+          </CardTitle>
+          <CardDescription>
+            View and manage all generated invoices
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {isLoading ? (
+            <div className="flex justify-center py-8">
+              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+            </div>
+          ) : invoices.length === 0 ? (
+            <div className="text-center py-8 text-slate-500">
+              <FileText className="h-12 w-12 mx-auto mb-4 text-slate-400" />
+              <p>No invoices generated yet</p>
+              <p className="text-sm">Generate your first invoice using the form above</p>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {invoices.map((invoice) => (
+                <div key={invoice.id} className="border rounded-lg p-4 hover:bg-slate-50">
+                  <div className="flex justify-between items-start">
+                    <div className="space-y-2">
+                      <div className="flex items-center gap-3">
+                        <h3 className="font-semibold text-lg" data-testid={`text-invoice-number-${invoice.id}`}>
+                          {invoice.invoiceNumber}
+                        </h3>
+                        <Badge className={getStatusColor(invoice.status)}>
+                          {invoice.status.charAt(0).toUpperCase() + invoice.status.slice(1)}
+                        </Badge>
+                      </div>
+                      
+                      <div className="grid grid-cols-1 md:grid-cols-4 gap-4 text-sm text-slate-600">
+                        <div>
+                          <span className="font-medium">Month:</span>
+                          <div className="flex items-center gap-1">
+                            <Calendar className="h-4 w-4" />
+                            {new Date(invoice.invoiceMonth + '-01').toLocaleDateString('en-IN', { 
+                              month: 'long', 
+                              year: 'numeric' 
+                            })}
+                          </div>
+                        </div>
+                        
+                        <div>
+                          <span className="font-medium">Amount:</span>
+                          <div className="flex items-center gap-1 text-green-600 font-semibold">
+                            <IndianRupee className="h-4 w-4" />
+                            {formatCurrency(invoice.totalAmount)}
+                          </div>
+                        </div>
+                        
+                        <div>
+                          <span className="font-medium">Due Date:</span>
+                          <div>{new Date(invoice.dueDate).toLocaleDateString('en-IN')}</div>
+                        </div>
+                        
+                        <div>
+                          <span className="font-medium">Created:</span>
+                          <div>{new Date(invoice.createdAt).toLocaleDateString('en-IN')}</div>
+                        </div>
+                      </div>
+                    </div>
+                    
+                    <div className="flex items-center gap-2">
+                      {invoice.status !== 'paid' && (
+                        <Select 
+                          value={invoice.status} 
+                          onValueChange={(status) => updateStatusMutation.mutate({ id: invoice.id, status })}
+                        >
+                          <SelectTrigger className="w-32">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="draft">Draft</SelectItem>
+                            <SelectItem value="sent">Sent</SelectItem>
+                            <SelectItem value="paid">Paid</SelectItem>
+                            <SelectItem value="overdue">Overdue</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      )}
+                      
+                      <Button variant="outline" size="sm" data-testid={`button-download-${invoice.id}`}>
+                        <Download className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  </div>
+                  
+                  {invoice.paidAt && (
+                    <div className="mt-2 text-sm text-green-600">
+                      ✓ Paid on {new Date(invoice.paidAt).toLocaleDateString('en-IN')}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

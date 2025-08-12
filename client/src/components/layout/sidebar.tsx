@@ -14,7 +14,9 @@ import {
   IndianRupee,
   AlertTriangle,
   BarChart3,
-  LogOut
+  LogOut,
+  FileText,
+  Zap
 } from "lucide-react";
 
 const navigationItems = [
@@ -58,6 +60,18 @@ const navigationItems = [
     title: "Payments",
     icon: IndianRupee,
     href: "/payments",
+    badge: null,
+  },
+  {
+    title: "Invoices",
+    icon: FileText,
+    href: "/invoices",
+    badge: null,
+  },
+  {
+    title: "Electricity",
+    icon: Zap,
+    href: "/electricity",
     badge: null,
   },
   {
@@ -168,14 +182,14 @@ export function Sidebar() {
       <div className="p-4 border-t border-slate-200">
         <div className="flex items-center space-x-3">
           <img 
-            src={user?.profileImageUrl || "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?ixlib=rb-4.0.3&ixid=MnwxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8&auto=format&fit=crop&w=100&h=100"} 
+            src={(user as any)?.profileImageUrl || "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?ixlib=rb-4.0.3&ixid=MnwxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8&auto=format&fit=crop&w=100&h=100"} 
             alt="Manager profile" 
             className="w-10 h-10 rounded-full object-cover"
             data-testid="img-user-avatar"
           />
           <div className="flex-1">
             <p className="text-sm font-medium text-slate-900" data-testid="text-user-name">
-              {user?.firstName || user?.email || "Property Manager"}
+              {(user as any)?.firstName || (user as any)?.email || "Property Manager"}
             </p>
             <p className="text-xs text-slate-500" data-testid="text-user-role">
               Property Manager

@@ -14,6 +14,9 @@ import Bookings from "@/pages/bookings";
 import Guests from "@/pages/guests";
 import Payments from "@/pages/payments";
 import Complaints from "@/pages/complaints";
+import Invoices from "@/pages/invoices";
+import Electricity from "@/pages/electricity";
+import { AppLayout } from "@/components/layout/app-layout";
 
 function Router() {
   const { isAuthenticated, isLoading } = useAuth();
@@ -23,7 +26,7 @@ function Router() {
       {isLoading || !isAuthenticated ? (
         <Route path="/" component={Landing} />
       ) : (
-        <>
+        <AppLayout>
           <Route path="/" component={Dashboard} />
           <Route path="/properties" component={Properties} />
           <Route path="/rooms" component={Rooms} />
@@ -31,8 +34,10 @@ function Router() {
           <Route path="/bookings" component={Bookings} />
           <Route path="/guests" component={Guests} />
           <Route path="/payments" component={Payments} />
+          <Route path="/invoices" component={Invoices} />
+          <Route path="/electricity" component={Electricity} />
           <Route path="/complaints" component={Complaints} />
-        </>
+        </AppLayout>
       )}
       <Route component={NotFound} />
     </Switch>

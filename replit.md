@@ -1,6 +1,6 @@
 # Overview
 
-HostelHub is a comprehensive hostel management system built as a full-stack web application. The system handles the complete lifecycle of hostel operations including property management, lead tracking, booking management, guest services, payment processing, and complaint resolution. The application features a React-based frontend with a modern UI design system and an Express.js backend with PostgreSQL database integration.
+HostelHub is a comprehensive hostel management system built as a full-stack web application. The system handles the complete lifecycle of hostel operations including property management, lead tracking, booking management, guest services, payment processing, complaint resolution, automated invoice generation, and electricity charges management. The application features a React-based frontend with a modern UI design system and an Express.js backend with PostgreSQL database integration.
 
 # User Preferences
 
@@ -28,9 +28,10 @@ Preferred communication style: Simple, everyday language.
 ## Database Design
 - **Database**: PostgreSQL with connection pooling via Neon serverless
 - **Schema Management**: Drizzle Kit for database migrations and schema synchronization
-- **Core Entities**: Users, Properties, Rooms, Leads, Bookings, Payments, and Complaints
+- **Core Entities**: Users, Properties, Rooms, Leads, Bookings, Payments, Complaints, Invoices, Invoice Items, and Electricity Charges
 - **Relationships**: Foreign key constraints maintaining data integrity across entities
 - **Session Storage**: Dedicated sessions table for authentication state persistence
+- **Billing System**: Automated invoice generation with itemized billing including rent and electricity charges
 
 ## Authentication & Authorization
 - **Provider**: Replit Auth using OpenID Connect protocol
@@ -69,3 +70,10 @@ Preferred communication style: Simple, everyday language.
 - **Node.js**: Server runtime with ES modules support
 - **Replit Platform**: Deployment platform with integrated development environment
 - **Environment Variables**: Configuration for database, authentication, and session secrets
+
+## Recent Additions (December 2024)
+- **Invoice Generation System**: Automated monthly invoice creation by property with comprehensive billing
+- **Electricity Charges Management**: Configurable electricity billing with separate AC charges for enhanced revenue management
+- **Advanced Billing Features**: Property-wise invoice organization, status tracking (draft, sent, paid, overdue), and itemized billing
+- **Enhanced User Interface**: New navigation sections for invoice and electricity management with intuitive forms and data visualization
+- **Database Expansion**: Added invoices, invoice_items, and electricity_charges tables with proper relationships to existing entities

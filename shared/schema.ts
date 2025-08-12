@@ -136,6 +136,50 @@ export const complaints = pgTable("complaints", {
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
+// Invoice system for monthly billing
+export const invoices = pgTable("invoices", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  propertyId: varchar("property_id").references(() => properties.id).notNull(),
+  invoiceNumber: varchar("invoice_number").notNull().unique(),
+  invoiceMonth: varchar("invoice_month").notNull(), // YYYY-MM format
+  totalAmount: decimal("total_amount", { precision: 12, scale: 2 }).notNull(),
+  status: varchar("status").notNull().default('draft'), // 'draft', 'sent', 'paid', 'overdue'
+  dueDate: timestamp("due_date").notNull(),
+  paidAt: timestamp("paid_at"),
+  notes: text("notes"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Individual line items for each invoice
+export const invoiceItems = pgTable("invoice_items", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  invoiceId: varchar("invoice_id").references(() => invoices.id).notNull(),
+  bookingId: varchar("booking_id").references(() => bookings.id),
+  roomId: varchar("room_id").references(() => rooms.id),
+  itemType: varchar("item_type").notNull(), // 'rent', 'electricity', 'maintenance', 'other'
+  description: varchar("description").notNull(),
+  quantity: decimal("quantity", { precision: 8, scale: 2 }).default('1'),
+  unitRate: decimal("unit_rate", { precision: 10, scale: 2 }).notNull(),
+  amount: decimal("amount", { precision: 10, scale: 2 }).notNull(),
+  notes: text("notes"),
+});
+
+// AC charges configuration per room
+export const electricityCharges = pgTable("electricity_charges", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  roomId: varchar("room_id").references(() => rooms.id).notNull(),
+  bookingId: varchar("booking_id").references(() => bookings.id),
+  hasAC: boolean("has_ac").notNull().default(false),
+  acChargePerMonth: decimal("ac_charge_per_month", { precision: 8, scale: 2 }).default('0'),
+  baseElectricityCharge: decimal("base_electricity_charge", { precision: 8, scale: 2 }).default('0'),
+  effectiveFrom: timestamp("effective_from").notNull().defaultNow(),
+  effectiveTo: timestamp("effective_to"),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
 // Relations
 export const propertiesRelations = relations(properties, ({ one, many }) => ({
   manager: one(users, {
@@ -205,6 +249,40 @@ export const complaintsRelations = relations(complaints, ({ one }) => ({
   }),
 }));
 
+export const invoicesRelations = relations(invoices, ({ one, many }) => ({
+  property: one(properties, {
+    fields: [invoices.propertyId],
+    references: [properties.id],
+  }),
+  items: many(invoiceItems),
+}));
+
+export const invoiceItemsRelations = relations(invoiceItems, ({ one }) => ({
+  invoice: one(invoices, {
+    fields: [invoiceItems.invoiceId],
+    references: [invoices.id],
+  }),
+  booking: one(bookings, {
+    fields: [invoiceItems.bookingId],
+    references: [bookings.id],
+  }),
+  room: one(rooms, {
+    fields: [invoiceItems.roomId],
+    references: [rooms.id],
+  }),
+}));
+
+export const electricityChargesRelations = relations(electricityCharges, ({ one }) => ({
+  room: one(rooms, {
+    fields: [electricityCharges.roomId],
+    references: [rooms.id],
+  }),
+  booking: one(bookings, {
+    fields: [electricityCharges.bookingId],
+    references: [bookings.id],
+  }),
+}));
+
 // Insert schemas
 export const insertPropertySchema = createInsertSchema(properties).omit({
   id: true,
@@ -241,6 +319,22 @@ export const insertComplaintSchema = createInsertSchema(complaints).omit({
   updatedAt: true,
 });
 
+export const insertInvoiceSchema = createInsertSchema(invoices).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertInvoiceItemSchema = createInsertSchema(invoiceItems).omit({
+  id: true,
+});
+
+export const insertElectricityChargeSchema = createInsertSchema(electricityCharges).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
 // Types
 export type UpsertUser = typeof users.$inferInsert;
 export type User = typeof users.$inferSelect;
@@ -256,3 +350,12 @@ export type Payment = typeof payments.$inferSelect;
 export type InsertPayment = z.infer<typeof insertPaymentSchema>;
 export type Complaint = typeof complaints.$inferSelect;
 export type InsertComplaint = z.infer<typeof insertComplaintSchema>;
+
+export type Invoice = typeof invoices.$inferSelect;
+export type InsertInvoice = z.infer<typeof insertInvoiceSchema>;
+
+export type InvoiceItem = typeof invoiceItems.$inferSelect;
+export type InsertInvoiceItem = z.infer<typeof insertInvoiceItemSchema>;
+
+export type ElectricityCharge = typeof electricityCharges.$inferSelect;
+export type InsertElectricityCharge = z.infer<typeof insertElectricityChargeSchema>;
