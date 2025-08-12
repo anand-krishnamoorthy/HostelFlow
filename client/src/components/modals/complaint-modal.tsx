@@ -220,6 +220,7 @@ export function ComplaintModal({ open, onOpenChange }: ComplaintModalProps) {
                     <Textarea 
                       placeholder="Any immediate actions taken or notes..." 
                       {...field} 
+                      value={field.value || ''}
                       data-testid="textarea-resolution-notes"
                       rows={3}
                     />

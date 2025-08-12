@@ -229,7 +229,7 @@ export function PaymentModal({ open, onOpenChange }: PaymentModalProps) {
                   <FormItem>
                     <FormLabel>Payment Month (for rent)</FormLabel>
                     <FormControl>
-                      <Input type="month" {...field} data-testid="input-payment-month" />
+                      <Input type="month" {...field} value={field.value || ''} data-testid="input-payment-month" />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -247,6 +247,7 @@ export function PaymentModal({ open, onOpenChange }: PaymentModalProps) {
                     <Input 
                       placeholder="UPI ref / Transaction ID" 
                       {...field} 
+                      value={field.value || ''}
                       data-testid="input-transaction-id"
                     />
                   </FormControl>
@@ -265,6 +266,7 @@ export function PaymentModal({ open, onOpenChange }: PaymentModalProps) {
                     <Textarea 
                       placeholder="Additional notes about the payment..." 
                       {...field} 
+                      value={field.value || ''}
                       data-testid="textarea-payment-notes"
                     />
                   </FormControl>

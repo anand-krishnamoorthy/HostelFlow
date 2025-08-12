@@ -78,12 +78,12 @@ export function Sidebar() {
   const [location, setLocation] = useLocation();
   const { user } = useAuth();
 
-  const { data: stats } = useQuery({
+  const { data: stats = {} } = useQuery<any>({
     queryKey: ['/api/dashboard/stats'],
     enabled: !!user,
   });
 
-  const { data: properties = [] } = useQuery({
+  const { data: properties = [] } = useQuery<any[]>({
     queryKey: ['/api/properties'],
     enabled: !!user,
   });

@@ -1,0 +1,508 @@
+import { useState } from 'react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/ui/dialog';
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from '@/components/ui/form';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { Plus, Bed, Users, DollarSign, Home } from 'lucide-react';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
+import { useToast } from '@/hooks/use-toast';
+import { apiRequest } from '@/lib/queryClient';
+import type { Room, Property, InsertRoom } from '@shared/schema';
+
+const formSchema = z.object({
+  roomNumber: z.string().min(1, "Room number is required"),
+  roomType: z.string().min(1, "Room type is required"),
+  totalBeds: z.number().min(1, "Must have at least 1 bed").max(5, "Maximum 5 beds allowed"),
+  monthlyRent: z.number().min(0, "Rent must be positive"),
+  securityDeposit: z.number().min(0, "Security deposit must be positive"),
+  propertyId: z.string().min(1, "Property is required"),
+});
+
+type FormData = z.infer<typeof formSchema>;
+
+export default function RoomsPage() {
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [selectedProperty, setSelectedProperty] = useState<string>('all');
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+
+  const { data: rooms = [], isLoading: roomsLoading } = useQuery<Room[]>({
+    queryKey: ['/api/rooms'],
+  });
+
+  const { data: properties = [] } = useQuery<Property[]>({
+    queryKey: ['/api/properties'],
+  });
+
+  const form = useForm<FormData>({
+    resolver: zodResolver(formSchema),
+    defaultValues: {
+      roomNumber: '',
+      roomType: '',
+      totalBeds: 1,
+      monthlyRent: 0,
+      securityDeposit: 0,
+      propertyId: '',
+    },
+  });
+
+  const createMutation = useMutation({
+    mutationFn: async (data: FormData) => {
+      const roomData: InsertRoom = {
+        ...data,
+        monthlyRent: data.monthlyRent.toString(),
+        securityDeposit: data.securityDeposit.toString(),
+        occupiedBeds: 0,
+        isActive: true,
+      };
+      await apiRequest('POST', '/api/rooms', roomData);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/rooms'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/properties'] });
+      setIsDialogOpen(false);
+      form.reset();
+      toast({
+        title: "Success",
+        description: "Room created successfully",
+      });
+    },
+    onError: (error) => {
+      toast({
+        title: "Error",
+        description: "Failed to create room",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const toggleStatusMutation = useMutation({
+    mutationFn: async (roomId: string) => {
+      await apiRequest('PATCH', `/api/rooms/${roomId}/toggle-status`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/rooms'] });
+      toast({
+        title: "Success",
+        description: "Room status updated successfully",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to update room status",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const onSubmit = (data: FormData) => {
+    createMutation.mutate(data);
+  };
+
+  const filteredRooms = rooms.filter(room => {
+    const matchesSearch = room.roomNumber.toLowerCase().includes(searchTerm.toLowerCase());
+    const matchesProperty = selectedProperty === 'all' || room.propertyId === selectedProperty;
+    return matchesSearch && matchesProperty;
+  });
+
+  const getRoomTypeLabel = (type: string) => {
+    const labels: Record<string, string> = {
+      single: 'Single',
+      double: 'Double', 
+      triple: 'Triple',
+      quad: 'Quad',
+      quintuple: 'Quintuple'
+    };
+    return labels[type] || type;
+  };
+
+  const getOccupancyColor = (occupied: number, total: number) => {
+    const rate = occupied / total;
+    if (rate === 0) return 'bg-green-500';
+    if (rate < 0.5) return 'bg-yellow-500';
+    if (rate < 1) return 'bg-orange-500';
+    return 'bg-red-500';
+  };
+
+  if (roomsLoading) {
+    return (
+      <div className="p-6">
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-6">
+          {[...Array(4)].map((_, i) => (
+            <Card key={i}>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">Loading...</CardTitle>
+                <div className="h-4 w-4 bg-gray-200 rounded" />
+              </CardHeader>
+              <CardContent>
+                <div className="h-8 bg-gray-200 rounded mb-2" />
+                <div className="h-4 bg-gray-200 rounded" />
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  const totalRooms = rooms.length;
+  const activeRooms = rooms.filter(room => room.isActive).length;
+  const totalBeds = rooms.reduce((sum, room) => sum + room.totalBeds, 0);
+  const occupiedBeds = rooms.reduce((sum, room) => sum + room.occupiedBeds, 0);
+  const availableBeds = totalBeds - occupiedBeds;
+  const occupancyRate = totalBeds > 0 ? Math.round((occupiedBeds / totalBeds) * 100) : 0;
+
+  return (
+    <div className="p-6">
+      {/* Stats Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-6">
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Total Rooms</CardTitle>
+            <Home className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold" data-testid="text-total-rooms">{totalRooms}</div>
+            <p className="text-xs text-muted-foreground">
+              {activeRooms} active rooms
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Total Beds</CardTitle>
+            <Bed className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold" data-testid="text-total-beds">{totalBeds}</div>
+            <p className="text-xs text-muted-foreground">
+              Across all properties
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Available Beds</CardTitle>
+            <Users className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold" data-testid="text-available-beds">{availableBeds}</div>
+            <p className="text-xs text-muted-foreground">
+              {occupiedBeds} occupied
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Occupancy Rate</CardTitle>
+            <DollarSign className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold" data-testid="text-occupancy-rate">{occupancyRate}%</div>
+            <p className="text-xs text-muted-foreground">
+              Current occupancy
+            </p>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Header with Search and Add Button */}
+      <div className="flex flex-col sm:flex-row gap-4 mb-6">
+        <div className="flex-1 flex gap-4">
+          <Input
+            placeholder="Search rooms..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            className="max-w-sm"
+            data-testid="input-search-rooms"
+          />
+          <Select value={selectedProperty} onValueChange={setSelectedProperty}>
+            <SelectTrigger className="w-[200px]" data-testid="select-property-filter">
+              <SelectValue placeholder="Filter by property" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Properties</SelectItem>
+              {properties.map((property) => (
+                <SelectItem key={property.id} value={property.id}>
+                  {property.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
+        <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+          <DialogTrigger asChild>
+            <Button data-testid="button-add-room">
+              <Plus className="h-4 w-4 mr-2" />
+              Add Room
+            </Button>
+          </DialogTrigger>
+          <DialogContent className="sm:max-w-[425px]">
+            <DialogHeader>
+              <DialogTitle>Add New Room</DialogTitle>
+            </DialogHeader>
+            <Form {...form}>
+              <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+                <FormField
+                  control={form.control}
+                  name="propertyId"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Property</FormLabel>
+                      <Select onValueChange={field.onChange} defaultValue={field.value}>
+                        <FormControl>
+                          <SelectTrigger data-testid="select-property">
+                            <SelectValue placeholder="Select a property" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          {properties.map((property) => (
+                            <SelectItem key={property.id} value={property.id}>
+                              {property.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="roomNumber"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Room Number</FormLabel>
+                      <FormControl>
+                        <Input {...field} placeholder="e.g., 101, A-12" data-testid="input-room-number" />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="roomType"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Room Type</FormLabel>
+                      <Select onValueChange={field.onChange} defaultValue={field.value}>
+                        <FormControl>
+                          <SelectTrigger data-testid="select-room-type">
+                            <SelectValue placeholder="Select room type" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          <SelectItem value="single">Single (1 Bed)</SelectItem>
+                          <SelectItem value="double">Double (2 Beds)</SelectItem>
+                          <SelectItem value="triple">Triple (3 Beds)</SelectItem>
+                          <SelectItem value="quad">Quad (4 Beds)</SelectItem>
+                          <SelectItem value="quintuple">Quintuple (5 Beds)</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="totalBeds"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Total Beds</FormLabel>
+                      <FormControl>
+                        <Input
+                          {...field}
+                          type="number"
+                          min="1"
+                          max="5"
+                          onChange={(e) => field.onChange(parseInt(e.target.value) || 1)}
+                          data-testid="input-total-beds"
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="monthlyRent"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Monthly Rent (₹)</FormLabel>
+                      <FormControl>
+                        <Input
+                          {...field}
+                          type="number"
+                          min="0"
+                          step="100"
+                          onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
+                          data-testid="input-monthly-rent"
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="securityDeposit"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Security Deposit (₹)</FormLabel>
+                      <FormControl>
+                        <Input
+                          {...field}
+                          type="number"
+                          min="0"
+                          step="100"
+                          onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
+                          data-testid="input-security-deposit"
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <div className="flex justify-end space-x-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setIsDialogOpen(false)}
+                    data-testid="button-cancel-room"
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    type="submit"
+                    disabled={createMutation.isPending}
+                    data-testid="button-submit-room"
+                  >
+                    {createMutation.isPending ? 'Creating...' : 'Create Room'}
+                  </Button>
+                </div>
+              </form>
+            </Form>
+          </DialogContent>
+        </Dialog>
+      </div>
+
+      {/* Rooms Table */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Rooms ({filteredRooms.length})</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Room Number</TableHead>
+                <TableHead>Property</TableHead>
+                <TableHead>Type</TableHead>
+                <TableHead>Occupancy</TableHead>
+                <TableHead>Monthly Rent</TableHead>
+                <TableHead>Security Deposit</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead>Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {filteredRooms.map((room) => {
+                const property = properties.find(p => p.id === room.propertyId);
+                return (
+                  <TableRow key={room.id} data-testid={`row-room-${room.id}`}>
+                    <TableCell className="font-medium">{room.roomNumber}</TableCell>
+                    <TableCell>{property?.name || 'Unknown Property'}</TableCell>
+                    <TableCell>{getRoomTypeLabel(room.roomType)}</TableCell>
+                    <TableCell>
+                      <div className="flex items-center gap-2">
+                        <div className={`w-3 h-3 rounded-full ${getOccupancyColor(room.occupiedBeds, room.totalBeds)}`} />
+                        <span data-testid={`text-occupancy-${room.id}`}>
+                          {room.occupiedBeds}/{room.totalBeds}
+                        </span>
+                      </div>
+                    </TableCell>
+                    <TableCell>₹{room.monthlyRent}</TableCell>
+                    <TableCell>₹{room.securityDeposit}</TableCell>
+                    <TableCell>
+                      <Badge variant={room.isActive ? "default" : "secondary"}>
+                        {room.isActive ? 'Active' : 'Inactive'}
+                      </Badge>
+                    </TableCell>
+                    <TableCell>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => toggleStatusMutation.mutate(room.id)}
+                        disabled={toggleStatusMutation.isPending}
+                        data-testid={`button-toggle-status-${room.id}`}
+                      >
+                        {room.isActive ? 'Deactivate' : 'Activate'}
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+              {filteredRooms.length === 0 && (
+                <TableRow>
+                  <TableCell colSpan={8} className="text-center py-8">
+                    <div className="text-muted-foreground">
+                      {searchTerm || selectedProperty !== 'all'
+                        ? 'No rooms found matching your filters.'
+                        : 'No rooms found. Create your first room to get started.'}
+                    </div>
+                  </TableCell>
+                </TableRow>
+              )}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

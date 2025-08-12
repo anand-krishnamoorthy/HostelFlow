@@ -149,7 +149,7 @@ export function CheckInModal({ open, onOpenChange }: CheckInModalProps) {
                   <FormItem>
                     <FormLabel>Email (Optional)</FormLabel>
                     <FormControl>
-                      <Input type="email" placeholder="guest@example.com" {...field} data-testid="input-guest-email" />
+                      <Input type="email" placeholder="guest@example.com" {...field} value={field.value || ''} data-testid="input-guest-email" />
                     </FormControl>
                     <FormMessage />
                   </FormItem>

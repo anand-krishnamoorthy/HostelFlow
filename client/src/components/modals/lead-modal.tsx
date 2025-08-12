@@ -123,7 +123,7 @@ export function LeadModal({ open, onOpenChange }: LeadModalProps) {
                   <FormItem>
                     <FormLabel>Email (Optional)</FormLabel>
                     <FormControl>
-                      <Input type="email" placeholder="john@example.com" {...field} data-testid="input-lead-email" />
+                      <Input type="email" placeholder="john@example.com" {...field} value={field.value || ''} data-testid="input-lead-email" />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -239,6 +239,7 @@ export function LeadModal({ open, onOpenChange }: LeadModalProps) {
                     <Textarea 
                       placeholder="Additional notes about the lead..." 
                       {...field} 
+                      value={field.value || ''}
                       data-testid="textarea-lead-notes"
                     />
                   </FormControl>

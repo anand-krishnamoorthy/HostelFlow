@@ -129,6 +129,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.patch('/api/rooms/:id/toggle-status', isAuthenticated, async (req, res) => {
+    try {
+      const room = await storage.getRoom(req.params.id);
+      if (!room) {
+        return res.status(404).json({ message: "Room not found" });
+      }
+      const updatedRoom = await storage.updateRoom(req.params.id, { isActive: !room.isActive });
+      res.json(updatedRoom);
+    } catch (error) {
+      console.error("Error toggling room status:", error);
+      res.status(400).json({ message: "Failed to toggle room status" });
+    }
+  });
+
   // Lead routes
   app.get('/api/leads', isAuthenticated, async (req, res) => {
     try {

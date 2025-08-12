@@ -197,7 +197,7 @@ export const paymentsRelations = relations(payments, ({ one }) => ({
 export const complaintsRelations = relations(complaints, ({ one }) => ({
   booking: one(bookings, {
     fields: [complaints.bookingId],
-    references: [complaints.id],
+    references: [bookings.id],
   }),
   assignedUser: one(users, {
     fields: [complaints.assignedTo],
