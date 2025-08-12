@@ -1,23 +1,22 @@
 import { useState, useEffect } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
-import { useQuery } from "@tanstack/react-query";
-import { Sidebar } from "@/components/layout/sidebar";
-import { Header } from "@/components/layout/header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { CalendarDays, Plus, Search, LogIn, LogOut, Calendar } from "lucide-react";
+import { CalendarDays, Plus, Search, LogIn, LogOut, Calendar, Upload } from "lucide-react";
 import { CheckInModal } from "@/components/modals/check-in-modal";
+import { GuestImportModal } from "@/components/modals/guest-import-modal";
 import { isUnauthorizedError } from "@/lib/authUtils";
 
 export default function Bookings() {
   const { toast } = useToast();
   const { isAuthenticated, isLoading } = useAuth();
   const [showCheckInModal, setShowCheckInModal] = useState(false);
+  const [showImportModal, setShowImportModal] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
 

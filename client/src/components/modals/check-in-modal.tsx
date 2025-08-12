@@ -38,6 +38,10 @@ export function CheckInModal({ open, onOpenChange }: CheckInModalProps) {
       guestName: "",
       guestPhone: "",
       guestEmail: "",
+      guestAddress: "",
+      permanentAddress: "",
+      emergencyContactName: "",
+      emergencyContactPhone: "",
       idProofType: "",
       idProofNumber: "",
       checkInDate: new Date().toISOString().split('T')[0],
@@ -219,6 +223,72 @@ export function CheckInModal({ open, onOpenChange }: CheckInModalProps) {
                   </FormItem>
                 )}
               />
+            </div>
+
+            {/* Address Information */}
+            <div className="space-y-4">
+              <h3 className="text-lg font-medium">Address Information</h3>
+              <div className="grid grid-cols-1 gap-4">
+                <FormField
+                  control={form.control}
+                  name="guestAddress"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Current Address</FormLabel>
+                      <FormControl>
+                        <Input placeholder="Enter current address" {...field} value={field.value || ''} data-testid="input-guest-address" />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="permanentAddress"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Permanent Address</FormLabel>
+                      <FormControl>
+                        <Input placeholder="Enter permanent address" {...field} value={field.value || ''} data-testid="input-permanent-address" />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+            </div>
+
+            {/* Emergency Contact */}
+            <div className="space-y-4">
+              <h3 className="text-lg font-medium">Emergency Contact</h3>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <FormField
+                  control={form.control}
+                  name="emergencyContactName"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Emergency Contact Name</FormLabel>
+                      <FormControl>
+                        <Input placeholder="Enter emergency contact name" {...field} value={field.value || ''} data-testid="input-emergency-name" />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="emergencyContactPhone"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Emergency Contact Phone</FormLabel>
+                      <FormControl>
+                        <Input placeholder="+91 98765 43210" {...field} value={field.value || ''} data-testid="input-emergency-phone" />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
