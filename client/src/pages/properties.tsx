@@ -7,8 +7,21 @@ import { Header } from "@/components/layout/header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Building, Plus, MapPin, Bed, Users } from "lucide-react";
@@ -39,8 +52,10 @@ export default function Properties() {
     }
   }, [isAuthenticated, isLoading, toast]);
 
-  const { data: properties = [], isLoading: propertiesLoading } = useQuery<any[]>({
-    queryKey: ['/api/properties'],
+  const { data: properties = [], isLoading: propertiesLoading } = useQuery<
+    any[]
+  >({
+    queryKey: ["/api/properties"],
     enabled: isAuthenticated,
   });
 
@@ -62,7 +77,7 @@ export default function Properties() {
       await apiRequest("POST", "/api/properties", data);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/properties'] });
+      queryClient.invalidateQueries({ queryKey: ["/api/properties"] });
       toast({
         title: "Success",
         description: "Property created successfully",
@@ -112,9 +127,9 @@ export default function Properties() {
   return (
     <div className="flex h-screen bg-slate-50">
       <Sidebar />
-      
+
       <main className="flex-1 overflow-y-auto">
-        <Header 
+        <Header
           title="Properties"
           subtitle="Manage your hostel properties and room configurations"
           action={
@@ -125,12 +140,18 @@ export default function Properties() {
                   Add Property
                 </Button>
               </DialogTrigger>
-              <DialogContent className="sm:max-w-[600px]" data-testid="modal-add-property">
+              <DialogContent
+                className="sm:max-w-[600px]"
+                data-testid="modal-add-property"
+              >
                 <DialogHeader>
                   <DialogTitle>Add New Property</DialogTitle>
                 </DialogHeader>
                 <Form {...form}>
-                  <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+                  <form
+                    onSubmit={form.handleSubmit(onSubmit)}
+                    className="space-y-4"
+                  >
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       <FormField
                         control={form.control}
@@ -139,7 +160,11 @@ export default function Properties() {
                           <FormItem>
                             <FormLabel>Property Name</FormLabel>
                             <FormControl>
-                              <Input placeholder="Central Plaza Hostel" {...field} data-testid="input-property-name" />
+                              <Input
+                                placeholder="Central Plaza Hostel"
+                                {...field}
+                                data-testid="input-property-name"
+                              />
                             </FormControl>
                             <FormMessage />
                           </FormItem>
@@ -152,7 +177,11 @@ export default function Properties() {
                           <FormItem>
                             <FormLabel>City</FormLabel>
                             <FormControl>
-                              <Input placeholder="Mumbai" {...field} data-testid="input-property-city" />
+                              <Input
+                                placeholder="Mumbai"
+                                {...field}
+                                data-testid="input-property-city"
+                              />
                             </FormControl>
                             <FormMessage />
                           </FormItem>
@@ -167,7 +196,11 @@ export default function Properties() {
                         <FormItem>
                           <FormLabel>Address</FormLabel>
                           <FormControl>
-                            <Textarea placeholder="Complete address..." {...field} data-testid="textarea-property-address" />
+                            <Textarea
+                              placeholder="Complete address..."
+                              {...field}
+                              data-testid="textarea-property-address"
+                            />
                           </FormControl>
                           <FormMessage />
                         </FormItem>
@@ -182,7 +215,11 @@ export default function Properties() {
                           <FormItem>
                             <FormLabel>State</FormLabel>
                             <FormControl>
-                              <Input placeholder="Maharashtra" {...field} data-testid="input-property-state" />
+                              <Input
+                                placeholder="Maharashtra"
+                                {...field}
+                                data-testid="input-property-state"
+                              />
                             </FormControl>
                             <FormMessage />
                           </FormItem>
@@ -195,7 +232,11 @@ export default function Properties() {
                           <FormItem>
                             <FormLabel>Pincode</FormLabel>
                             <FormControl>
-                              <Input placeholder="400001" {...field} data-testid="input-property-pincode" />
+                              <Input
+                                placeholder="400001"
+                                {...field}
+                                data-testid="input-property-pincode"
+                              />
                             </FormControl>
                             <FormMessage />
                           </FormItem>
@@ -208,11 +249,13 @@ export default function Properties() {
                           <FormItem>
                             <FormLabel>Total Rooms</FormLabel>
                             <FormControl>
-                              <Input 
-                                type="number" 
-                                placeholder="20" 
-                                {...field} 
-                                onChange={(e) => field.onChange(parseInt(e.target.value) || 0)}
+                              <Input
+                                type="number"
+                                placeholder="20"
+                                {...field}
+                                onChange={(e) =>
+                                  field.onChange(parseInt(e.target.value) || 0)
+                                }
                                 data-testid="input-total-rooms"
                               />
                             </FormControl>
@@ -229,11 +272,13 @@ export default function Properties() {
                         <FormItem>
                           <FormLabel>Total Beds</FormLabel>
                           <FormControl>
-                            <Input 
-                              type="number" 
-                              placeholder="50" 
-                              {...field} 
-                              onChange={(e) => field.onChange(parseInt(e.target.value) || 0)}
+                            <Input
+                              type="number"
+                              placeholder="50"
+                              {...field}
+                              onChange={(e) =>
+                                field.onChange(parseInt(e.target.value) || 0)
+                              }
                               data-testid="input-total-beds"
                             />
                           </FormControl>
@@ -251,12 +296,14 @@ export default function Properties() {
                       >
                         Cancel
                       </Button>
-                      <Button 
-                        type="submit" 
+                      <Button
+                        type="submit"
                         disabled={createPropertyMutation.isPending}
                         data-testid="button-save-property"
                       >
-                        {createPropertyMutation.isPending ? "Creating..." : "Create Property"}
+                        {createPropertyMutation.isPending
+                          ? "Creating..."
+                          : "Create Property"}
                       </Button>
                     </div>
                   </form>
@@ -284,9 +331,16 @@ export default function Properties() {
           ) : properties.length === 0 ? (
             <div className="text-center py-16">
               <Building className="h-24 w-24 mx-auto text-slate-300 mb-6" />
-              <h3 className="text-xl font-semibold text-slate-900 mb-2">No Properties Available</h3>
-              <p className="text-slate-600 mb-6">Get started by adding your first property</p>
-              <Button onClick={() => setShowAddModal(true)} data-testid="button-add-first-property">
+              <h3 className="text-xl font-semibold text-slate-900 mb-2">
+                No Properties Available
+              </h3>
+              <p className="text-slate-600 mb-6">
+                Get started by adding your first property
+              </p>
+              <Button
+                onClick={() => setShowAddModal(true)}
+                data-testid="button-add-first-property"
+              >
                 <Plus className="mr-2 h-4 w-4" />
                 Add Your First Property
               </Button>
@@ -294,13 +348,23 @@ export default function Properties() {
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {properties.map((property: any) => (
-                <Card key={property.id} className="hover:shadow-lg transition-shadow" data-testid={`card-property-${property.id}`}>
+                <Card
+                  key={property.id}
+                  className="hover:shadow-lg transition-shadow"
+                  data-testid={`card-property-${property.id}`}
+                >
                   <CardHeader className="pb-3">
                     <div className="flex items-center justify-between">
-                      <CardTitle className="text-lg" data-testid={`text-property-name-${property.id}`}>
+                      <CardTitle
+                        className="text-lg"
+                        data-testid={`text-property-name-${property.id}`}
+                      >
                         {property.name}
                       </CardTitle>
-                      <Badge variant="secondary" data-testid={`badge-property-status-${property.id}`}>
+                      <Badge
+                        variant="secondary"
+                        data-testid={`badge-property-status-${property.id}`}
+                      >
                         Active
                       </Badge>
                     </div>
@@ -308,9 +372,14 @@ export default function Properties() {
                   <CardContent className="space-y-4">
                     <div className="flex items-start space-x-2">
                       <MapPin className="h-4 w-4 text-slate-400 mt-0.5 flex-shrink-0" />
-                      <div className="text-sm text-slate-600" data-testid={`text-property-address-${property.id}`}>
+                      <div
+                        className="text-sm text-slate-600"
+                        data-testid={`text-property-address-${property.id}`}
+                      >
                         <p>{property.address}</p>
-                        <p>{property.city}, {property.state} - {property.pincode}</p>
+                        <p>
+                          {property.city}, {property.state} - {property.pincode}
+                        </p>
                       </div>
                     </div>
 
@@ -319,7 +388,10 @@ export default function Properties() {
                         <Building className="h-4 w-4 text-slate-400" />
                         <div className="text-sm">
                           <p className="text-slate-600">Rooms</p>
-                          <p className="font-semibold" data-testid={`text-property-rooms-${property.id}`}>
+                          <p
+                            className="font-semibold"
+                            data-testid={`text-property-rooms-${property.id}`}
+                          >
                             {property.totalRooms}
                           </p>
                         </div>
@@ -328,7 +400,10 @@ export default function Properties() {
                         <Bed className="h-4 w-4 text-slate-400" />
                         <div className="text-sm">
                           <p className="text-slate-600">Beds</p>
-                          <p className="font-semibold" data-testid={`text-property-beds-${property.id}`}>
+                          <p
+                            className="font-semibold"
+                            data-testid={`text-property-beds-${property.id}`}
+                          >
                             {property.totalBeds}
                           </p>
                         </div>
@@ -342,7 +417,11 @@ export default function Properties() {
                           0% occupied
                         </span>
                       </div>
-                      <Button variant="outline" size="sm" data-testid={`button-view-property-${property.id}`}>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        data-testid={`button-view-property-${property.id}`}
+                      >
                         View Details
                       </Button>
                     </div>
