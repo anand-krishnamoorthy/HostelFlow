@@ -62,6 +62,7 @@ export const rooms = pgTable("rooms", {
   occupiedBeds: integer("occupied_beds").notNull().default(0),
   monthlyRent: decimal("monthly_rent", { precision: 10, scale: 2 }).notNull(),
   securityDeposit: decimal("security_deposit", { precision: 10, scale: 2 }).notNull(),
+  amenities: text("amenities").array().default(sql`'{}'::text[]`), // ["Airconditioner", "Free Parking", "Washing Machine", "CCTV"]
   isActive: boolean("is_active").notNull().default(true),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),

@@ -35,6 +35,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Plus, Bed, Users, DollarSign, Home } from 'lucide-react';
+import { Checkbox } from '@/components/ui/checkbox';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -49,7 +50,15 @@ const formSchema = z.object({
   monthlyRent: z.number().min(0, "Rent must be positive"),
   securityDeposit: z.number().min(0, "Security deposit must be positive"),
   propertyId: z.string().min(1, "Property is required"),
+  amenities: z.array(z.string()).default([]),
 });
+
+const AVAILABLE_AMENITIES = [
+  "Airconditioner",
+  "Free Parking", 
+  "Washing Machine",
+  "CCTV"
+];
 
 type FormData = z.infer<typeof formSchema>;
 
@@ -77,6 +86,7 @@ export default function RoomsPage() {
       monthlyRent: 0,
       securityDeposit: 0,
       propertyId: '',
+      amenities: [],
     },
   });
 
@@ -409,6 +419,42 @@ export default function RoomsPage() {
                   )}
                 />
 
+                <FormField
+                  control={form.control}
+                  name="amenities"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Room Amenities</FormLabel>
+                      <div className="grid grid-cols-2 gap-3">
+                        {AVAILABLE_AMENITIES.map((amenity) => (
+                          <div key={amenity} className="flex items-center space-x-2">
+                            <Checkbox
+                              id={amenity}
+                              checked={field.value?.includes(amenity)}
+                              onCheckedChange={(checked) => {
+                                const currentAmenities = field.value || [];
+                                if (checked) {
+                                  field.onChange([...currentAmenities, amenity]);
+                                } else {
+                                  field.onChange(currentAmenities.filter((a) => a !== amenity));
+                                }
+                              }}
+                              data-testid={`checkbox-amenity-${amenity.toLowerCase().replace(' ', '-')}`}
+                            />
+                            <label
+                              htmlFor={amenity}
+                              className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
+                            >
+                              {amenity}
+                            </label>
+                          </div>
+                        ))}
+                      </div>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
                 <div className="flex justify-end space-x-2">
                   <Button
                     type="button"
@@ -445,6 +491,7 @@ export default function RoomsPage() {
                 <TableHead>Property</TableHead>
                 <TableHead>Type</TableHead>
                 <TableHead>Occupancy</TableHead>
+                <TableHead>Amenities</TableHead>
                 <TableHead>Monthly Rent</TableHead>
                 <TableHead>Security Deposit</TableHead>
                 <TableHead>Status</TableHead>
@@ -465,6 +512,19 @@ export default function RoomsPage() {
                         <span data-testid={`text-occupancy-${room.id}`}>
                           {room.occupiedBeds}/{room.totalBeds}
                         </span>
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex flex-wrap gap-1">
+                        {room.amenities && room.amenities.length > 0 ? (
+                          room.amenities.map((amenity: string) => (
+                            <Badge key={amenity} variant="outline" className="text-xs">
+                              {amenity}
+                            </Badge>
+                          ))
+                        ) : (
+                          <span className="text-slate-400 text-sm">No amenities</span>
+                        )}
                       </div>
                     </TableCell>
                     <TableCell>₹{room.monthlyRent}</TableCell>
@@ -490,7 +550,7 @@ export default function RoomsPage() {
               })}
               {filteredRooms.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={8} className="text-center py-8">
+                  <TableCell colSpan={9} className="text-center py-8">
                     <div className="text-muted-foreground">
                       {searchTerm || selectedProperty !== 'all'
                         ? 'No rooms found matching your filters.'

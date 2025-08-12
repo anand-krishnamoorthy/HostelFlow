@@ -196,7 +196,17 @@ export default function Guests() {
           {/* Guests Table */}
           <Card>
             <CardHeader>
-              <CardTitle>All Guests ({filteredGuests.length})</CardTitle>
+              <div className="flex items-center justify-between">
+                <CardTitle>All Guests ({filteredGuests.length})</CardTitle>
+                <Button 
+                  className="flex items-center gap-2"
+                  onClick={() => window.location.href = '/bookings'}
+                  data-testid="button-add-guest"
+                >
+                  <Plus className="h-4 w-4" />
+                  Add Guest
+                </Button>
+              </div>
             </CardHeader>
             <CardContent>
               {bookingsLoading ? (
