@@ -97,6 +97,7 @@ export default function MeterReadingsPage() {
       
       const readingData: InsertMeterReading = {
         ...data,
+        roomId: data.roomId === 'none' ? undefined : data.roomId,
         unitsConsumed: unitsConsumed.toString(),
         totalAmount: totalAmount.toString(),
         currentReading: data.currentReading.toString(),
@@ -308,7 +309,7 @@ export default function MeterReadingsPage() {
                             </SelectTrigger>
                           </FormControl>
                           <SelectContent>
-                            <SelectItem value="">All Rooms</SelectItem>
+                            <SelectItem value="none">All Rooms</SelectItem>
                             {propertyRooms.map((room) => (
                               <SelectItem key={room.id} value={room.id}>
                                 Room {room.roomNumber}

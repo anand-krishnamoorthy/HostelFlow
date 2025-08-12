@@ -2,8 +2,7 @@ import { useEffect } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import { useQuery } from "@tanstack/react-query";
-import { Sidebar } from "@/components/layout/sidebar";
-import { Header } from "@/components/layout/header";
+
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -93,22 +92,19 @@ export default function Dashboard() {
   };
 
   return (
-    <div className="flex h-screen bg-slate-50">
-      <Sidebar />
-      
-      <main className="flex-1 overflow-y-auto">
-        <Header 
-          title="Dashboard"
-          subtitle="Welcome back! Here's what's happening with your properties."
-          action={
-            <Button onClick={() => setShowLeadModal(true)} data-testid="button-add-lead">
-              <UserPlus className="mr-2 h-4 w-4" />
-              Add Lead
-            </Button>
-          }
-        />
-
-        <div className="p-6">
+    <div className="p-6">
+      <div className="mb-6">
+        <div className="flex items-center justify-between">
+          <div>
+            <h1 className="text-2xl font-bold text-slate-900">Dashboard</h1>
+            <p className="text-slate-600">Welcome back! Here's what's happening with your properties.</p>
+          </div>
+          <Button onClick={() => setShowLeadModal(true)} data-testid="button-add-lead">
+            <UserPlus className="mr-2 h-4 w-4" />
+            Add Lead
+          </Button>
+        </div>
+      </div>
           {/* Stats Cards */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
             <Card>
@@ -426,9 +422,7 @@ export default function Dashboard() {
                 )}
               </CardContent>
             </Card>
-          </div>
         </div>
-      </main>
 
       {/* Modals */}
       <CheckInModal open={showCheckInModal} onOpenChange={setShowCheckInModal} />
