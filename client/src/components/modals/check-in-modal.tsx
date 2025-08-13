@@ -118,8 +118,37 @@ export function CheckInModal({ open, onOpenChange }: CheckInModalProps) {
     }
   };
 
-  const handleBedChange = (bedId: string) => {
+  const handleBedChange = async (bedId: string) => {
     form.setValue("bedId", bedId);
+    
+    // Validate bed availability before allowing selection
+    try {
+      const response = await fetch(`/api/beds/validate/${bedId}`);
+      const validation = await response.json();
+      
+      if (!validation.available) {
+        toast({
+          title: "Bed Unavailable",
+          description: validation.reason || "This bed is not available for booking",
+          variant: "destructive",
+        });
+        form.setValue("bedId", ""); // Clear the selection
+        return;
+      }
+      
+      toast({
+        title: "Bed Selected",
+        description: `Bed ${validation.bed.bedNumber} is available for booking`,
+      });
+    } catch (error) {
+      console.error("Error validating bed:", error);
+      toast({
+        title: "Validation Error",
+        description: "Could not validate bed availability. Please try again.",
+        variant: "destructive",
+      });
+      form.setValue("bedId", ""); // Clear the selection
+    }
   };
 
   const monthlyRent = parseFloat(form.watch("monthlyRent") || "0");

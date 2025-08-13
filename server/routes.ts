@@ -9,8 +9,13 @@ import {
   insertBookingSchema,
   insertPaymentSchema,
   insertComplaintSchema,
-  insertMeterReadingSchema
+  insertMeterReadingSchema,
+  beds,
+  bookings,
+  rooms
 } from "@shared/schema";
+import { eq, desc, and, sql, count } from 'drizzle-orm';
+import { db } from './db';
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Auth middleware
@@ -281,41 +286,123 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const data = insertBookingSchema.parse(req.body);
       
-      // Ensure bed is available before booking
-      if (data.bedId) {
-        const bed = await storage.getBed(data.bedId);
-        if (!bed) {
-          return res.status(400).json({ message: "Bed not found" });
-        }
-        if (bed.isOccupied) {
-          return res.status(400).json({ message: "Bed is already occupied" });
-        }
-        
-        // Mark bed as occupied
-        await storage.updateBed(data.bedId, { isOccupied: true });
-        
-        // Update room occupancy count
-        const room = await storage.getRoom(data.roomId);
-        if (room) {
-          await storage.updateRoom(data.roomId, {
-            occupiedBeds: room.occupiedBeds + 1
-          });
-        }
-      } else {
+      // CRITICAL: Comprehensive double-booking prevention
+      if (!data.bedId) {
         return res.status(400).json({ message: "Bed ID is required for booking" });
       }
-      
-      const booking = await storage.createBooking(data);
-      res.status(201).json(booking);
+
+      // Use database transaction to prevent race conditions
+      const result = await db.transaction(async (tx) => {
+        // 1. Check if bed exists and get current status
+        const [bed] = await tx.select().from(beds).where(eq(beds.id, data.bedId));
+        if (!bed) {
+          throw new Error("Bed not found");
+        }
+
+        // 2. Check if bed is already occupied
+        if (bed.isOccupied) {
+          throw new Error("Bed is already occupied");
+        }
+
+        // 3. Double-check: Verify no active booking exists for this bed
+        const [existingBooking] = await tx
+          .select()
+          .from(bookings)
+          .where(and(
+            eq(bookings.bedId, data.bedId),
+            eq(bookings.status, 'active')
+          ));
+
+        if (existingBooking) {
+          throw new Error("Bed already has an active booking");
+        }
+
+        // 4. Verify room capacity hasn't been exceeded
+        const [room] = await tx.select().from(rooms).where(eq(rooms.id, data.roomId));
+        if (!room) {
+          throw new Error("Room not found");
+        }
+
+        if (room.occupiedBeds >= room.totalBeds) {
+          throw new Error("Room is at full capacity");
+        }
+
+        // 5. Create booking first
+        const [newBooking] = await tx.insert(bookings).values(data).returning();
+
+        // 6. Update bed status atomically
+        await tx
+          .update(beds)
+          .set({ isOccupied: true, updatedAt: new Date() })
+          .where(eq(beds.id, data.bedId));
+
+        // 7. Update room occupancy count
+        await tx
+          .update(rooms)
+          .set({ 
+            occupiedBeds: room.occupiedBeds + 1,
+            updatedAt: new Date()
+          })
+          .where(eq(rooms.id, data.roomId));
+
+        return newBooking;
+      });
+
+      res.status(201).json(result);
     } catch (error) {
       console.error("Error creating booking:", error);
-      res.status(400).json({ message: "Failed to create booking" });
+      const message = error instanceof Error ? error.message : "Failed to create booking";
+      res.status(400).json({ message });
     }
   });
 
   app.patch('/api/bookings/:id', isAuthenticated, async (req, res) => {
     try {
       const data = insertBookingSchema.partial().parse(req.body);
+      
+      // Handle checkout process with bed release
+      if (data.status === 'checked_out') {
+        const currentBooking = await storage.getBooking(req.params.id);
+        if (!currentBooking) {
+          return res.status(404).json({ message: "Booking not found" });
+        }
+        
+        // Use transaction to ensure atomicity
+        const result = await db.transaction(async (tx) => {
+          // Update booking status
+          const [updatedBooking] = await tx
+            .update(bookings)
+            .set({ ...data, updatedAt: new Date() })
+            .where(eq(bookings.id, req.params.id))
+            .returning();
+
+          // Release the bed
+          if (currentBooking.bedId) {
+            await tx
+              .update(beds)
+              .set({ isOccupied: false, updatedAt: new Date() })
+              .where(eq(beds.id, currentBooking.bedId));
+
+            // Update room occupancy count
+            const [room] = await tx.select().from(rooms).where(eq(rooms.id, currentBooking.roomId));
+            if (room && room.occupiedBeds > 0) {
+              await tx
+                .update(rooms)
+                .set({ 
+                  occupiedBeds: room.occupiedBeds - 1,
+                  updatedAt: new Date()
+                })
+                .where(eq(rooms.id, currentBooking.roomId));
+            }
+          }
+
+          return updatedBooking;
+        });
+        
+        return res.json(result);
+      }
+      
+      // Regular booking update
       const booking = await storage.updateBooking(req.params.id, data);
       res.json(booking);
     } catch (error) {
@@ -696,6 +783,75 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Error fetching detailed beds:', error);
       res.status(500).json({ message: 'Failed to fetch detailed beds' });
+    }
+  });
+
+  // CRITICAL: Bed availability validation endpoint with double-booking prevention
+  app.get('/api/beds/validate/:bedId', isAuthenticated, async (req, res) => {
+    try {
+      const { bedId } = req.params;
+      
+      // Check if bed exists
+      const bed = await storage.getBed(bedId);
+      if (!bed) {
+        return res.status(404).json({ 
+          available: false, 
+          reason: "Bed not found" 
+        });
+      }
+
+      // Check if bed is marked as occupied
+      if (bed.isOccupied) {
+        return res.status(200).json({ 
+          available: false, 
+          reason: "Bed is already occupied" 
+        });
+      }
+
+      // Double-check: Verify no active booking exists for this bed
+      const activeBookings = await storage.getActiveBookings();
+      const existingBooking = activeBookings.find((booking: any) => booking.bedId === bedId);
+      
+      if (existingBooking) {
+        return res.status(200).json({ 
+          available: false, 
+          reason: "Bed already has an active booking",
+          bookingId: existingBooking.id
+        });
+      }
+
+      // Verify room capacity
+      const room = await storage.getRoom(bed.roomId);
+      if (!room) {
+        return res.status(200).json({ 
+          available: false, 
+          reason: "Room not found" 
+        });
+      }
+
+      if (room.occupiedBeds >= room.totalBeds) {
+        return res.status(200).json({ 
+          available: false, 
+          reason: "Room is at full capacity" 
+        });
+      }
+
+      res.json({ 
+        available: true, 
+        bed,
+        room: {
+          id: room.id,
+          roomNumber: room.roomNumber,
+          occupiedBeds: room.occupiedBeds,
+          totalBeds: room.totalBeds
+        }
+      });
+    } catch (error) {
+      console.error('Error validating bed availability:', error);
+      res.status(500).json({ 
+        available: false, 
+        reason: 'Server error while validating bed availability' 
+      });
     }
   });
 
