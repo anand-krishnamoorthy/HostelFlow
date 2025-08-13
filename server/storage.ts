@@ -423,14 +423,26 @@ export class DatabaseStorage implements IStorage {
 
   // Electricity Charges operations (duplicates removed)
 
-  // Generate monthly invoice for a property
-  async generateMonthlyInvoice(propertyId: string, month: string): Promise<Invoice> {
+  // Generate individual customer invoices for a property/month
+  async generateCustomerInvoices(propertyId: string, month: string): Promise<Invoice[]> {
     // Get all active bookings for the property
     const activeBookings = await db.select().from(bookings)
       .where(and(eq(bookings.propertyId, propertyId), eq(bookings.status, 'active')));
 
+    const generatedInvoices: Invoice[] = [];
+
+    for (const booking of activeBookings) {
+      const invoice = await this.generateCustomerInvoice(booking, month);
+      generatedInvoices.push(invoice);
+    }
+
+    return generatedInvoices;
+  }
+
+  // Generate individual customer invoice with prorated billing
+  async generateCustomerInvoice(booking: Booking, month: string): Promise<Invoice> {
     // Generate invoice number
-    const invoiceNumber = `INV-${month.replace('-', '')}-${Date.now()}`;
+    const invoiceNumber = `INV-${booking.guestName.replace(/\s+/g, '').toUpperCase()}-${month.replace('-', '')}-${Date.now()}`;
     
     // Calculate due date (15 days from creation)
     const dueDate = new Date();
@@ -438,7 +450,11 @@ export class DatabaseStorage implements IStorage {
 
     // Create invoice
     const [invoice] = await db.insert(invoices).values({
-      propertyId,
+      propertyId: booking.propertyId,
+      bookingId: booking.id,
+      customerName: booking.guestName,
+      customerPhone: booking.guestPhone,
+      customerEmail: booking.guestEmail,
       invoiceNumber,
       invoiceMonth: month,
       totalAmount: '0', // Will be calculated after adding items
@@ -448,50 +464,108 @@ export class DatabaseStorage implements IStorage {
 
     let totalAmount = 0;
 
-    // Add rent charges for each booking
-    for (const booking of activeBookings) {
-      const rentItem = await this.createInvoiceItem({
+    // Calculate prorated billing based on check-in date
+    const [year, monthNum] = month.split('-').map(Number);
+    const billingPeriodStart = new Date(year, monthNum - 1, 1); // First day of month
+    const billingPeriodEnd = new Date(year, monthNum, 0); // Last day of month
+    const totalDaysInMonth = billingPeriodEnd.getDate();
+    
+    // Determine billing start date (check-in date or start of month, whichever is later)
+    const checkInDate = new Date(booking.checkInDate);
+    const actualBillingStart = checkInDate > billingPeriodStart ? checkInDate : billingPeriodStart;
+    
+    // Calculate prorated days
+    const diffTime = billingPeriodEnd.getTime() - actualBillingStart.getTime();
+    const proratedDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1; // Include both start and end date
+
+    // Calculate prorated rent
+    const monthlyRent = parseFloat(booking.monthlyRent.toString());
+    const proratedRent = (monthlyRent * proratedDays) / totalDaysInMonth;
+
+    // Add rent item
+    await this.createInvoiceItem({
+      invoiceId: invoice.id,
+      bookingId: booking.id,
+      roomId: booking.roomId,
+      itemType: 'rent',
+      description: `Rent for ${booking.guestName} (${proratedDays}/${totalDaysInMonth} days)`,
+      quantity: '1',
+      unitRate: monthlyRent.toString(),
+      amount: proratedRent.toFixed(2),
+      billingPeriodStart: actualBillingStart.toISOString().split('T')[0],
+      billingPeriodEnd: billingPeriodEnd.toISOString().split('T')[0],
+      proratedDays,
+      totalDaysInMonth,
+    });
+    totalAmount += proratedRent;
+
+    // Check for electricity charges (base AC charges - prorated)
+    const electricityCharge = await db.select().from(electricityCharges)
+      .where(and(
+        eq(electricityCharges.roomId, booking.roomId),
+        eq(electricityCharges.bookingId, booking.id),
+        eq(electricityCharges.isActive, true)
+      ));
+
+    if (electricityCharge.length > 0) {
+      const charge = electricityCharge[0];
+      let monthlyElectricityAmount = parseFloat(charge.baseElectricityCharge?.toString() || '0');
+      
+      if (charge.hasAC) {
+        monthlyElectricityAmount += parseFloat(charge.acChargePerMonth?.toString() || '0');
+      }
+
+      if (monthlyElectricityAmount > 0) {
+        // Prorate electricity charges too
+        const proratedElectricity = (monthlyElectricityAmount * proratedDays) / totalDaysInMonth;
+        
+        await this.createInvoiceItem({
+          invoiceId: invoice.id,
+          bookingId: booking.id,
+          roomId: booking.roomId,
+          itemType: 'electricity',
+          description: `Base electricity charges for ${booking.guestName}${charge.hasAC ? ' (with AC)' : ''} (${proratedDays}/${totalDaysInMonth} days)`,
+          quantity: '1',
+          unitRate: monthlyElectricityAmount.toString(),
+          amount: proratedElectricity.toFixed(2),
+          billingPeriodStart: actualBillingStart.toISOString().split('T')[0],
+          billingPeriodEnd: billingPeriodEnd.toISOString().split('T')[0],
+          proratedDays,
+          totalDaysInMonth,
+        });
+        totalAmount += proratedElectricity;
+      }
+    }
+
+    // Add meter reading charges (consumption-based electricity)
+    const meterReadings = await db.select().from(meterReadings)
+      .where(and(
+        eq(meterReadings.roomId, booking.roomId),
+        eq(meterReadings.readingPeriod, month),
+        eq(meterReadings.isProcessed, false)
+      ));
+
+    for (const reading of meterReadings) {
+      const consumptionAmount = parseFloat(reading.totalAmount.toString());
+      
+      await this.createInvoiceItem({
         invoiceId: invoice.id,
         bookingId: booking.id,
         roomId: booking.roomId,
-        itemType: 'rent',
-        description: `Monthly rent for ${booking.guestName}`,
-        quantity: '1',
-        unitRate: booking.monthlyRent.toString(),
-        amount: booking.monthlyRent.toString(),
+        meterReadingId: reading.id,
+        itemType: 'electricity',
+        description: `Meter consumption charges for ${booking.guestName} (${reading.unitsConsumed} units @ ₹${reading.ratePerUnit}/unit)`,
+        quantity: reading.unitsConsumed.toString(),
+        unitRate: reading.ratePerUnit.toString(),
+        amount: consumptionAmount.toFixed(2),
+        notes: `Meter: ${reading.meterNumber}, Reading Period: ${reading.readingPeriod}`,
       });
-      totalAmount += parseFloat(booking.monthlyRent.toString());
+      totalAmount += consumptionAmount;
 
-      // Check for electricity charges
-      const electricityCharge = await db.select().from(electricityCharges)
-        .where(and(
-          eq(electricityCharges.roomId, booking.roomId),
-          eq(electricityCharges.bookingId, booking.id),
-          eq(electricityCharges.isActive, true)
-        ));
-
-      if (electricityCharge.length > 0) {
-        const charge = electricityCharge[0];
-        let electricityAmount = parseFloat(charge.baseElectricityCharge?.toString() || '0');
-        
-        if (charge.hasAC) {
-          electricityAmount += parseFloat(charge.acChargePerMonth?.toString() || '0');
-        }
-
-        if (electricityAmount > 0) {
-          await this.createInvoiceItem({
-            invoiceId: invoice.id,
-            bookingId: booking.id,
-            roomId: booking.roomId,
-            itemType: 'electricity',
-            description: `Electricity charges for ${booking.guestName}${charge.hasAC ? ' (with AC)' : ''}`,
-            quantity: '1',
-            unitRate: electricityAmount.toString(),
-            amount: electricityAmount.toString(),
-          });
-          totalAmount += electricityAmount;
-        }
-      }
+      // Mark meter reading as processed
+      await db.update(meterReadings)
+        .set({ isProcessed: true })
+        .where(eq(meterReadings.id, reading.id));
     }
 
     // Update invoice total
@@ -501,6 +575,133 @@ export class DatabaseStorage implements IStorage {
       .returning();
 
     return updatedInvoice;
+  }
+
+  // Invoice preview without creating actual invoices
+  async previewCustomerInvoices(propertyId: string, month: string): Promise<any> {
+    // Get all active bookings for the property
+    const activeBookings = await db.select().from(bookings)
+      .where(and(eq(bookings.propertyId, propertyId), eq(bookings.status, 'active')));
+
+    const previews = [];
+
+    for (const booking of activeBookings) {
+      const preview = await this.previewCustomerInvoice(booking, month);
+      previews.push(preview);
+    }
+
+    return {
+      property: await this.getProperty(propertyId),
+      month,
+      totalCustomers: previews.length,
+      previews,
+      grandTotal: previews.reduce((sum, p) => sum + p.totalAmount, 0)
+    };
+  }
+
+  // Preview individual customer invoice without creating it
+  async previewCustomerInvoice(booking: Booking, month: string): Promise<any> {
+    // Calculate prorated billing based on check-in date
+    const [year, monthNum] = month.split('-').map(Number);
+    const billingPeriodStart = new Date(year, monthNum - 1, 1);
+    const billingPeriodEnd = new Date(year, monthNum, 0);
+    const totalDaysInMonth = billingPeriodEnd.getDate();
+    
+    const checkInDate = new Date(booking.checkInDate);
+    const actualBillingStart = checkInDate > billingPeriodStart ? checkInDate : billingPeriodStart;
+    
+    const diffTime = billingPeriodEnd.getTime() - actualBillingStart.getTime();
+    const proratedDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
+
+    // Calculate prorated rent
+    const monthlyRent = parseFloat(booking.monthlyRent.toString());
+    const proratedRent = (monthlyRent * proratedDays) / totalDaysInMonth;
+
+    const items = [];
+    let totalAmount = proratedRent;
+
+    // Rent item
+    items.push({
+      itemType: 'rent',
+      description: `Rent for ${booking.guestName} (${proratedDays}/${totalDaysInMonth} days)`,
+      quantity: 1,
+      unitRate: monthlyRent,
+      amount: proratedRent,
+      proratedDays,
+      totalDaysInMonth
+    });
+
+    // Check for electricity charges
+    const electricityCharge = await db.select().from(electricityCharges)
+      .where(and(
+        eq(electricityCharges.roomId, booking.roomId),
+        eq(electricityCharges.bookingId, booking.id),
+        eq(electricityCharges.isActive, true)
+      ));
+
+    if (electricityCharge.length > 0) {
+      const charge = electricityCharge[0];
+      let monthlyElectricityAmount = parseFloat(charge.baseElectricityCharge?.toString() || '0');
+      
+      if (charge.hasAC) {
+        monthlyElectricityAmount += parseFloat(charge.acChargePerMonth?.toString() || '0');
+      }
+
+      if (monthlyElectricityAmount > 0) {
+        const proratedElectricity = (monthlyElectricityAmount * proratedDays) / totalDaysInMonth;
+        
+        items.push({
+          itemType: 'electricity',
+          description: `Base electricity charges for ${booking.guestName}${charge.hasAC ? ' (with AC)' : ''} (${proratedDays}/${totalDaysInMonth} days)`,
+          quantity: 1,
+          unitRate: monthlyElectricityAmount,
+          amount: proratedElectricity,
+          proratedDays,
+          totalDaysInMonth
+        });
+        totalAmount += proratedElectricity;
+      }
+    }
+
+    // Check for meter reading charges
+    const meterReadings = await db.select().from(meterReadings)
+      .where(and(
+        eq(meterReadings.roomId, booking.roomId),
+        eq(meterReadings.readingPeriod, month),
+        eq(meterReadings.isProcessed, false)
+      ));
+
+    for (const reading of meterReadings) {
+      const consumptionAmount = parseFloat(reading.totalAmount.toString());
+      
+      items.push({
+        itemType: 'electricity',
+        description: `Meter consumption charges for ${booking.guestName} (${reading.unitsConsumed} units @ ₹${reading.ratePerUnit}/unit)`,
+        quantity: parseFloat(reading.unitsConsumed.toString()),
+        unitRate: parseFloat(reading.ratePerUnit.toString()),
+        amount: consumptionAmount,
+        meterNumber: reading.meterNumber
+      });
+      totalAmount += consumptionAmount;
+    }
+
+    return {
+      customer: {
+        name: booking.guestName,
+        phone: booking.guestPhone,
+        email: booking.guestEmail,
+        roomId: booking.roomId,
+        checkInDate: booking.checkInDate
+      },
+      billingPeriod: {
+        start: actualBillingStart.toISOString().split('T')[0],
+        end: billingPeriodEnd.toISOString().split('T')[0],
+        proratedDays,
+        totalDaysInMonth
+      },
+      items,
+      totalAmount: parseFloat(totalAmount.toFixed(2))
+    };
   }
 
   // Electricity charges operations

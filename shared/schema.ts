@@ -181,11 +181,16 @@ export const invoiceItems = pgTable("invoice_items", {
   invoiceId: varchar("invoice_id").references(() => invoices.id).notNull(),
   bookingId: varchar("booking_id").references(() => bookings.id),
   roomId: varchar("room_id").references(() => rooms.id),
+  meterReadingId: varchar("meter_reading_id").references(() => meterReadings.id), // Link to meter reading for electricity charges
   itemType: varchar("item_type").notNull(), // 'rent', 'electricity', 'maintenance', 'other'
   description: varchar("description").notNull(),
   quantity: decimal("quantity", { precision: 8, scale: 2 }).default('1'),
   unitRate: decimal("unit_rate", { precision: 10, scale: 2 }).notNull(),
   amount: decimal("amount", { precision: 10, scale: 2 }).notNull(),
+  billingPeriodStart: date("billing_period_start"), // For prorated calculations
+  billingPeriodEnd: date("billing_period_end"), // For prorated calculations
+  proratedDays: integer("prorated_days"), // Number of days for prorated billing
+  totalDaysInMonth: integer("total_days_in_month"), // Total days in billing month
   notes: text("notes"),
 });
 

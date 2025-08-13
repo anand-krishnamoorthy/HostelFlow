@@ -531,11 +531,32 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: 'Property ID and month are required' });
       }
       
-      const invoice = await storage.generateMonthlyInvoice(propertyId, month);
-      res.status(201).json(invoice);
+      const invoices = await storage.generateCustomerInvoices(propertyId, month);
+      res.status(201).json({ 
+        message: `Generated ${invoices.length} customer invoices`,
+        invoices,
+        count: invoices.length
+      });
     } catch (error) {
-      console.error('Error generating invoice:', error);
-      res.status(500).json({ message: 'Failed to generate invoice' });
+      console.error('Error generating customer invoices:', error);
+      res.status(500).json({ message: 'Failed to generate customer invoices' });
+    }
+  });
+
+  // Invoice preview endpoint (before actual generation)
+  app.post('/api/invoices/preview', isAuthenticated, async (req, res) => {
+    try {
+      const { propertyId, month } = req.body;
+      
+      if (!propertyId || !month) {
+        return res.status(400).json({ message: 'Property ID and month are required' });
+      }
+      
+      const preview = await storage.previewCustomerInvoices(propertyId, month);
+      res.json(preview);
+    } catch (error) {
+      console.error('Error generating invoice preview:', error);
+      res.status(500).json({ message: 'Failed to generate invoice preview' });
     }
   });
 

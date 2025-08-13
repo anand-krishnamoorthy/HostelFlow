@@ -5,13 +5,18 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
-import { FileText, Download, Plus, Calendar, IndianRupee } from "lucide-react";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { FileText, Download, Plus, Calendar, IndianRupee, Eye, User, Phone } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 
 interface Invoice {
   id: string;
   propertyId: string;
+  bookingId: string;
+  customerName: string;
+  customerPhone?: string;
+  customerEmail?: string;
   invoiceNumber: string;
   invoiceMonth: string;
   totalAmount: string;
@@ -36,6 +41,8 @@ export default function InvoicesPage() {
   const [selectedPropertyId, setSelectedPropertyId] = useState<string>("");
   const [selectedMonth, setSelectedMonth] = useState<string>("");
   const [selectedInvoice, setSelectedInvoice] = useState<Invoice | null>(null);
+  const [showPreview, setShowPreview] = useState(false);
+  const [previewData, setPreviewData] = useState<any>(null);
 
   const { data: properties = [] } = useQuery({
     queryKey: ['/api/properties'],
@@ -45,18 +52,36 @@ export default function InvoicesPage() {
     queryKey: ['/api/invoices'],
   });
 
+  const previewInvoiceMutation = useMutation({
+    mutationFn: async (data: { propertyId: string; month: string }) => {
+      return await apiRequest('POST', '/api/invoices/preview', data);
+    },
+    onSuccess: (data) => {
+      setPreviewData(data);
+      setShowPreview(true);
+    },
+    onError: (error) => {
+      toast({
+        title: "Preview Failed",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
   const generateInvoiceMutation = useMutation({
     mutationFn: async (data: { propertyId: string; month: string }) => {
       await apiRequest('POST', '/api/invoices/generate', data);
     },
-    onSuccess: () => {
+    onSuccess: (data: any) => {
       queryClient.invalidateQueries({ queryKey: ['/api/invoices'] });
       toast({
-        title: "Invoice Generated",
-        description: "Monthly invoice has been generated successfully.",
+        title: "Invoices Generated",
+        description: `Successfully generated ${data.count} customer invoices.`,
       });
       setSelectedPropertyId("");
       setSelectedMonth("");
+      setShowPreview(false);
     },
     onError: (error) => {
       toast({
@@ -109,6 +134,22 @@ export default function InvoicesPage() {
 
   const getCurrentMonth = () => {
     return new Date().toISOString().slice(0, 7); // YYYY-MM format
+  };
+
+  const handlePreviewInvoices = () => {
+    if (!selectedPropertyId || !selectedMonth) {
+      toast({
+        title: "Missing Information",
+        description: "Please select both property and month.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    previewInvoiceMutation.mutate({
+      propertyId: selectedPropertyId,
+      month: selectedMonth
+    });
   };
 
   const handleGenerateInvoice = () => {
@@ -180,13 +221,23 @@ export default function InvoicesPage() {
               />
             </div>
             
-            <Button 
-              onClick={handleGenerateInvoice}
-              disabled={generateInvoiceMutation.isPending}
-              data-testid="button-generate-invoice"
-            >
-              {generateInvoiceMutation.isPending ? "Generating..." : "Generate Invoice"}
-            </Button>
+            <div className="flex gap-2">
+              <Button 
+                variant="outline"
+                onClick={handlePreviewInvoices}
+                disabled={previewInvoiceMutation.isPending}
+                data-testid="button-preview-invoice"
+              >
+                {previewInvoiceMutation.isPending ? "Loading..." : "Preview"}
+              </Button>
+              <Button 
+                onClick={handleGenerateInvoice}
+                disabled={generateInvoiceMutation.isPending || !previewData}
+                data-testid="button-generate-invoice"
+              >
+                {generateInvoiceMutation.isPending ? "Generating..." : "Generate Invoices"}
+              </Button>
+            </div>
           </div>
         </CardContent>
       </Card>
@@ -228,7 +279,15 @@ export default function InvoicesPage() {
                         </Badge>
                       </div>
                       
-                      <div className="grid grid-cols-1 md:grid-cols-4 gap-4 text-sm text-slate-600">
+                      <div className="grid grid-cols-1 md:grid-cols-5 gap-4 text-sm text-slate-600">
+                        <div>
+                          <span className="font-medium">Customer:</span>
+                          <div className="font-semibold text-slate-800">{invoice.customerName}</div>
+                          {invoice.customerPhone && (
+                            <div className="text-xs text-slate-500">{invoice.customerPhone}</div>
+                          )}
+                        </div>
+                        
                         <div>
                           <span className="font-medium">Month:</span>
                           <div className="flex items-center gap-1">
@@ -295,6 +354,110 @@ export default function InvoicesPage() {
           )}
         </CardContent>
       </Card>
+
+      {/* Invoice Preview Modal */}
+      <Dialog open={showPreview} onOpenChange={setShowPreview}>
+        <DialogContent className="max-w-4xl max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Eye className="h-5 w-5" />
+              Invoice Preview - {previewData?.month && new Date(previewData.month + '-01').toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })}
+            </DialogTitle>
+            <DialogDescription>
+              Preview of individual customer invoices before generation. Total customers: {previewData?.totalCustomers || 0}
+            </DialogDescription>
+          </DialogHeader>
+          
+          {previewData && (
+            <div className="space-y-6">
+              {/* Summary */}
+              <div className="bg-slate-50 rounded-lg p-4">
+                <div className="grid grid-cols-3 gap-4 text-center">
+                  <div>
+                    <div className="text-2xl font-bold text-slate-800">{previewData.totalCustomers}</div>
+                    <div className="text-sm text-slate-600">Total Customers</div>
+                  </div>
+                  <div>
+                    <div className="text-2xl font-bold text-green-600">{formatCurrency(previewData.grandTotal.toString())}</div>
+                    <div className="text-sm text-slate-600">Grand Total</div>
+                  </div>
+                  <div>
+                    <div className="text-2xl font-bold text-blue-600">{previewData.property?.name || 'Property'}</div>
+                    <div className="text-sm text-slate-600">Property</div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Individual Customer Previews */}
+              <div className="space-y-4">
+                <h3 className="text-lg font-semibold">Individual Customer Invoices</h3>
+                {previewData.previews?.map((preview: any, index: number) => (
+                  <Card key={index} className="border-l-4 border-l-blue-500">
+                    <CardHeader className="pb-3">
+                      <div className="flex justify-between items-start">
+                        <div className="space-y-1">
+                          <CardTitle className="text-lg flex items-center gap-2">
+                            <User className="h-4 w-4" />
+                            {preview.customer.name}
+                          </CardTitle>
+                          {preview.customer.phone && (
+                            <div className="flex items-center gap-1 text-sm text-slate-600">
+                              <Phone className="h-3 w-3" />
+                              {preview.customer.phone}
+                            </div>
+                          )}
+                        </div>
+                        <div className="text-right">
+                          <div className="text-lg font-bold text-green-600">
+                            {formatCurrency(preview.totalAmount.toString())}
+                          </div>
+                          <div className="text-xs text-slate-500">
+                            {preview.billingPeriod.proratedDays}/{preview.billingPeriod.totalDaysInMonth} days
+                          </div>
+                        </div>
+                      </div>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="space-y-2">
+                        {preview.items.map((item: any, itemIndex: number) => (
+                          <div key={itemIndex} className="flex justify-between items-center py-2 border-b border-slate-100 last:border-0">
+                            <div className="flex-1">
+                              <div className="font-medium text-sm">{item.description}</div>
+                              {item.meterNumber && (
+                                <div className="text-xs text-slate-500">Meter: {item.meterNumber}</div>
+                              )}
+                            </div>
+                            <div className="text-right">
+                              <div className="font-semibold">{formatCurrency(item.amount.toString())}</div>
+                              <div className="text-xs text-slate-500">
+                                {item.quantity} × ₹{item.unitRate}
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+
+              {/* Action Buttons */}
+              <div className="flex justify-end gap-3 pt-4 border-t">
+                <Button variant="outline" onClick={() => setShowPreview(false)}>
+                  Close Preview
+                </Button>
+                <Button 
+                  onClick={handleGenerateInvoice}
+                  disabled={generateInvoiceMutation.isPending}
+                  className="bg-green-600 hover:bg-green-700"
+                >
+                  {generateInvoiceMutation.isPending ? "Generating..." : `Generate ${previewData.totalCustomers} Invoices`}
+                </Button>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
