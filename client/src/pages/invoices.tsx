@@ -6,7 +6,8 @@ import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { FileText, Download, Plus, Calendar, IndianRupee, Eye, User, Phone } from "lucide-react";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { FileText, Download, Plus, Calendar, IndianRupee, Eye, User, Phone, ChevronDown, ChevronRight, Zap } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 
@@ -36,6 +37,173 @@ interface InvoiceItem {
   amount: string;
 }
 
+interface InvoiceWithItems extends Invoice {
+  items?: InvoiceItem[];
+}
+
+// Helper component to display detailed invoice breakdown
+function InvoiceCard({ invoice, onStatusUpdate }: { invoice: InvoiceWithItems; onStatusUpdate: (id: string, status: string) => void }) {
+  const [isExpanded, setIsExpanded] = useState(false);
+
+  const getStatusColor = (status: string) => {
+    switch (status) {
+      case 'paid': return 'bg-green-100 text-green-800';
+      case 'sent': return 'bg-blue-100 text-blue-800';
+      case 'overdue': return 'bg-red-100 text-red-800';
+      default: return 'bg-gray-100 text-gray-800';
+    }
+  };
+
+  const formatCurrency = (amount: string | number) => {
+    return new Intl.NumberFormat('en-IN', {
+      style: 'currency',
+      currency: 'INR',
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 2,
+    }).format(typeof amount === 'string' ? parseFloat(amount) : amount);
+  };
+
+  return (
+    <div className="border rounded-lg p-4 hover:bg-slate-50">
+      <div className="flex justify-between items-start">
+        <div className="space-y-2 flex-1">
+          <div className="flex items-center gap-3">
+            <h3 className="font-semibold text-lg" data-testid={`text-invoice-number-${invoice.id}`}>
+              {invoice.invoiceNumber}
+            </h3>
+            <Badge className={getStatusColor(invoice.status)}>
+              {invoice.status.charAt(0).toUpperCase() + invoice.status.slice(1)}
+            </Badge>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setIsExpanded(!isExpanded)}
+              className="ml-auto"
+              data-testid={`button-expand-${invoice.id}`}
+            >
+              {isExpanded ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+              Calculation Details
+            </Button>
+          </div>
+          
+          <div className="grid grid-cols-1 md:grid-cols-5 gap-4 text-sm text-slate-600">
+            <div>
+              <span className="font-medium">Customer:</span>
+              <div className="font-semibold text-slate-800">{invoice.customerName}</div>
+              {invoice.customerPhone && (
+                <div className="text-xs text-slate-500">{invoice.customerPhone}</div>
+              )}
+            </div>
+            
+            <div>
+              <span className="font-medium">Month:</span>
+              <div className="flex items-center gap-1">
+                <Calendar className="h-4 w-4" />
+                {new Date(invoice.invoiceMonth + '-01').toLocaleDateString('en-IN', { 
+                  month: 'long', 
+                  year: 'numeric' 
+                })}
+              </div>
+            </div>
+            
+            <div>
+              <span className="font-medium">Amount:</span>
+              <div className="flex items-center gap-1 text-green-600 font-semibold">
+                <IndianRupee className="h-4 w-4" />
+                {formatCurrency(invoice.totalAmount)}
+              </div>
+            </div>
+            
+            <div>
+              <span className="font-medium">Due Date:</span>
+              <div>{new Date(invoice.dueDate).toLocaleDateString('en-IN')}</div>
+            </div>
+            
+            <div>
+              <span className="font-medium">Created:</span>
+              <div>{new Date(invoice.createdAt).toLocaleDateString('en-IN')}</div>
+            </div>
+          </div>
+        </div>
+        
+        <div className="flex items-center gap-2">
+          {invoice.status !== 'paid' && (
+            <Select 
+              value={invoice.status} 
+              onValueChange={(status) => onStatusUpdate(invoice.id, status)}
+            >
+              <SelectTrigger className="w-32">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="draft">Draft</SelectItem>
+                <SelectItem value="sent">Sent</SelectItem>
+                <SelectItem value="paid">Paid</SelectItem>
+                <SelectItem value="overdue">Overdue</SelectItem>
+              </SelectContent>
+            </Select>
+          )}
+          
+          <Button variant="outline" size="sm" data-testid={`button-download-${invoice.id}`}>
+            <Download className="h-4 w-4" />
+          </Button>
+        </div>
+      </div>
+      
+      {/* Detailed Breakdown - Collapsible */}
+      <Collapsible open={isExpanded} onOpenChange={setIsExpanded}>
+        <CollapsibleContent className="mt-4">
+          <div className="border-t pt-4 space-y-3">
+            <h4 className="font-medium text-slate-800 flex items-center gap-2">
+              <Zap className="h-4 w-4" />
+              Detailed Calculation Breakdown
+            </h4>
+            
+            {invoice.items && invoice.items.length > 0 ? (
+              <div className="space-y-3">
+                {invoice.items.map((item, index) => (
+                  <div key={index} className="bg-slate-50 rounded-lg p-3">
+                    <div className="flex justify-between items-start mb-2">
+                      <div className="flex items-center gap-2">
+                        <Badge variant={item.itemType === 'rent' ? 'default' : 'secondary'}>
+                          {item.itemType === 'rent' ? 'Rent' : 'Electricity'}
+                        </Badge>
+                        <span className="font-medium text-slate-700">
+                          {formatCurrency(item.amount)}
+                        </span>
+                      </div>
+                    </div>
+                    
+                    <div className="text-sm text-slate-600 whitespace-pre-line">
+                      {item.description}
+                    </div>
+                  </div>
+                ))}
+                
+                {/* Total */}
+                <div className="border-t pt-3 flex justify-between items-center">
+                  <span className="font-semibold text-slate-800">Total Amount:</span>
+                  <span className="font-bold text-green-600 text-lg">
+                    {formatCurrency(invoice.totalAmount)}
+                  </span>
+                </div>
+              </div>
+            ) : (
+              <div className="text-slate-500 text-sm">No calculation details available</div>
+            )}
+          </div>
+        </CollapsibleContent>
+      </Collapsible>
+      
+      {invoice.paidAt && (
+        <div className="mt-2 text-sm text-green-600">
+          ✓ Paid on {new Date(invoice.paidAt).toLocaleDateString('en-IN')}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function InvoicesPage() {
   const { toast } = useToast();
   const [selectedPropertyId, setSelectedPropertyId] = useState<string>("");
@@ -48,7 +216,7 @@ export default function InvoicesPage() {
     queryKey: ['/api/properties'],
   });
 
-  const { data: invoices = [], isLoading } = useQuery<Invoice[]>({
+  const { data: invoices = [], isLoading } = useQuery<InvoiceWithItems[]>({
     queryKey: ['/api/invoices'],
   });
 
@@ -112,17 +280,10 @@ export default function InvoicesPage() {
     },
   });
 
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case 'paid':
-        return 'bg-green-100 text-green-800';
-      case 'sent':
-        return 'bg-blue-100 text-blue-800';
-      case 'overdue':
-        return 'bg-red-100 text-red-800';
-      default:
-        return 'bg-gray-100 text-gray-800';
-    }
+
+
+  const getCurrentMonth = () => {
+    return new Date().toISOString().slice(0, 7); // YYYY-MM format
   };
 
   const formatCurrency = (amount: string | number) => {
@@ -132,10 +293,6 @@ export default function InvoicesPage() {
       style: 'currency',
       currency: 'INR'
     }).format(isNaN(numAmount) ? 0 : numAmount);
-  };
-
-  const getCurrentMonth = () => {
-    return new Date().toISOString().slice(0, 7); // YYYY-MM format
   };
 
   const handlePreviewInvoices = () => {
@@ -269,88 +426,7 @@ export default function InvoicesPage() {
           ) : (
             <div className="space-y-4">
               {invoices.map((invoice) => (
-                <div key={invoice.id} className="border rounded-lg p-4 hover:bg-slate-50">
-                  <div className="flex justify-between items-start">
-                    <div className="space-y-2">
-                      <div className="flex items-center gap-3">
-                        <h3 className="font-semibold text-lg" data-testid={`text-invoice-number-${invoice.id}`}>
-                          {invoice.invoiceNumber}
-                        </h3>
-                        <Badge className={getStatusColor(invoice.status)}>
-                          {invoice.status.charAt(0).toUpperCase() + invoice.status.slice(1)}
-                        </Badge>
-                      </div>
-                      
-                      <div className="grid grid-cols-1 md:grid-cols-5 gap-4 text-sm text-slate-600">
-                        <div>
-                          <span className="font-medium">Customer:</span>
-                          <div className="font-semibold text-slate-800">{invoice.customerName}</div>
-                          {invoice.customerPhone && (
-                            <div className="text-xs text-slate-500">{invoice.customerPhone}</div>
-                          )}
-                        </div>
-                        
-                        <div>
-                          <span className="font-medium">Month:</span>
-                          <div className="flex items-center gap-1">
-                            <Calendar className="h-4 w-4" />
-                            {new Date(invoice.invoiceMonth + '-01').toLocaleDateString('en-IN', { 
-                              month: 'long', 
-                              year: 'numeric' 
-                            })}
-                          </div>
-                        </div>
-                        
-                        <div>
-                          <span className="font-medium">Amount:</span>
-                          <div className="flex items-center gap-1 text-green-600 font-semibold">
-                            <IndianRupee className="h-4 w-4" />
-                            {formatCurrency(invoice.totalAmount)}
-                          </div>
-                        </div>
-                        
-                        <div>
-                          <span className="font-medium">Due Date:</span>
-                          <div>{new Date(invoice.dueDate).toLocaleDateString('en-IN')}</div>
-                        </div>
-                        
-                        <div>
-                          <span className="font-medium">Created:</span>
-                          <div>{new Date(invoice.createdAt).toLocaleDateString('en-IN')}</div>
-                        </div>
-                      </div>
-                    </div>
-                    
-                    <div className="flex items-center gap-2">
-                      {invoice.status !== 'paid' && (
-                        <Select 
-                          value={invoice.status} 
-                          onValueChange={(status) => updateStatusMutation.mutate({ id: invoice.id, status })}
-                        >
-                          <SelectTrigger className="w-32">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="draft">Draft</SelectItem>
-                            <SelectItem value="sent">Sent</SelectItem>
-                            <SelectItem value="paid">Paid</SelectItem>
-                            <SelectItem value="overdue">Overdue</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      )}
-                      
-                      <Button variant="outline" size="sm" data-testid={`button-download-${invoice.id}`}>
-                        <Download className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  </div>
-                  
-                  {invoice.paidAt && (
-                    <div className="mt-2 text-sm text-green-600">
-                      ✓ Paid on {new Date(invoice.paidAt).toLocaleDateString('en-IN')}
-                    </div>
-                  )}
-                </div>
+                <InvoiceCard key={invoice.id} invoice={invoice} onStatusUpdate={(id, status) => updateStatusMutation.mutate({ id, status })} />
               ))}
             </div>
           )}

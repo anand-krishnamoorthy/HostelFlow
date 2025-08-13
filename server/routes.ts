@@ -500,7 +500,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
         invoices = await storage.getInvoices();
       }
       
-      res.json(invoices);
+      // Include invoice items with each invoice for detailed breakdown
+      const invoicesWithItems = await Promise.all(
+        invoices.map(async (invoice) => {
+          const items = await storage.getInvoiceItems(invoice.id);
+          return { ...invoice, items };
+        })
+      );
+      
+      res.json(invoicesWithItems);
     } catch (error) {
       console.error('Error fetching invoices:', error);
       res.status(500).json({ message: 'Failed to fetch invoices' });
