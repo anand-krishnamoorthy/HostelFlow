@@ -402,6 +402,8 @@ export const insertElectricityChargeSchema = createInsertSchema(electricityCharg
 // Types
 export type UpsertUser = typeof users.$inferInsert;
 export type User = typeof users.$inferSelect;
+export type Property = typeof properties.$inferSelect;
+export type InsertProperty = z.infer<typeof insertPropertySchema>;
 
 // Export additional types for tables
 export type MeterReading = typeof meterReadings.$inferSelect;

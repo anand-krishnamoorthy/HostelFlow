@@ -17,6 +17,7 @@ import Complaints from "@/pages/complaints";
 import Invoices from "@/pages/invoices";
 import Electricity from "@/pages/electricity";
 import MeterReadings from "@/pages/meter-readings";
+import BedMaster from "@/pages/bed-master";
 import { AppLayout } from "@/components/layout/app-layout";
 
 function Router() {
@@ -31,6 +32,7 @@ function Router() {
           <Route path="/" component={Dashboard} />
           <Route path="/properties" component={Properties} />
           <Route path="/rooms" component={Rooms} />
+          <Route path="/bed-master" component={BedMaster} />
           <Route path="/leads" component={Leads} />
           <Route path="/bookings" component={Bookings} />
           <Route path="/guests" component={Guests} />

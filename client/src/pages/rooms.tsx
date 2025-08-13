@@ -41,7 +41,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useToast } from '@/hooks/use-toast';
 import { apiRequest } from '@/lib/queryClient';
-import type { Room, Property, InsertRoom } from '@shared/schema';
+import type { Room, InsertRoom, Property } from '@shared/schema';
 
 const formSchema = z.object({
   roomNumber: z.string().min(1, "Room number is required"),

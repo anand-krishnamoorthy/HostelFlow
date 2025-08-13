@@ -669,6 +669,36 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Beds detailed endpoint for bed master
+  app.get('/api/beds/detailed', isAuthenticated, async (req, res) => {
+    try {
+      const beds = await storage.getBeds();
+      const rooms = await storage.getRooms();
+      const properties = await storage.getProperties();
+      const bookings = await storage.getBookings();
+      
+      // Map beds with room and property details, and occupancy status
+      const bedsWithDetails = beds.map((bed: any) => {
+        const room = rooms.find((r: any) => r.id === bed.roomId);
+        const property = properties.find((p: any) => p.id === room?.propertyId);
+        const booking = bookings.find((b: any) => b.bedId === bed.id && b.status === 'active');
+        
+        return {
+          ...bed,
+          room,
+          property,
+          isOccupied: !!booking,
+          guestName: booking?.guestName || null
+        };
+      });
+      
+      res.json(bedsWithDetails);
+    } catch (error) {
+      console.error('Error fetching detailed beds:', error);
+      res.status(500).json({ message: 'Failed to fetch detailed beds' });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }

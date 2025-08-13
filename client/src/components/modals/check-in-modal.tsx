@@ -244,7 +244,7 @@ export function CheckInModal({ open, onOpenChange }: CheckInModalProps) {
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Bed</FormLabel>
-                    <Select onValueChange={handleBedChange} value={field.value} disabled={!selectedRoomId}>
+                    <Select onValueChange={handleBedChange} value={field.value || ""} disabled={!selectedRoomId}>
                       <FormControl>
                         <SelectTrigger data-testid="select-bed">
                           <SelectValue placeholder="Select Bed" />

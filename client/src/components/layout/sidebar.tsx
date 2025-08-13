@@ -39,6 +39,12 @@ const navigationItems = [
     badge: "rooms",
   },
   {
+    title: "Bed Master",
+    icon: Bed,
+    href: "/bed-master",
+    badge: "totalBeds",
+  },
+  {
     title: "Leads",
     icon: Users,
     href: "/leads",
@@ -116,6 +122,8 @@ export function Sidebar() {
         return properties.length;
       case 'rooms':
         return 156; // This would come from rooms API
+      case 'totalBeds':
+        return stats.totalBeds;
       case 'activeLeads':
         return stats.activeLeads;
       case 'pendingComplaints':
