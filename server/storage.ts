@@ -552,14 +552,14 @@ export class DatabaseStorage implements IStorage {
     }
 
     // Add meter reading charges (consumption-based electricity)
-    const meterReadings = await db.select().from(meterReadings)
+    const meterReadingResults = await db.select().from(meterReadings)
       .where(and(
         eq(meterReadings.roomId, booking.roomId),
         eq(meterReadings.readingPeriod, month),
         eq(meterReadings.isProcessed, false)
       ));
 
-    for (const reading of meterReadings) {
+    for (const reading of meterReadingResults) {
       const consumptionAmount = parseFloat(reading.totalAmount.toString());
       
       await this.createInvoiceItem({
@@ -678,14 +678,14 @@ export class DatabaseStorage implements IStorage {
     }
 
     // Check for meter reading charges
-    const meterReadings = await db.select().from(meterReadings)
+    const meterReadingsData = await db.select().from(meterReadings)
       .where(and(
         eq(meterReadings.roomId, booking.roomId),
         eq(meterReadings.readingPeriod, month),
         eq(meterReadings.isProcessed, false)
       ));
 
-    for (const reading of meterReadings) {
+    for (const reading of meterReadingsData) {
       const consumptionAmount = parseFloat(reading.totalAmount.toString());
       
       items.push({

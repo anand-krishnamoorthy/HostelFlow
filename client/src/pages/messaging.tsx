@@ -141,6 +141,15 @@ export default function MessagingPage() {
 
   const handleTemplateChange = (templateId: string) => {
     setSelectedTemplate(templateId);
+    if (templateId === "none") {
+      setMessageForm(prev => ({
+        ...prev,
+        content: '',
+        messageType: 'custom'
+      }));
+      return;
+    }
+    
     const template = templates.find(t => t.id === templateId);
     if (template) {
       setMessageForm(prev => ({
@@ -201,7 +210,7 @@ export default function MessagingPage() {
                     <SelectValue placeholder="Choose a template" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="">No Template</SelectItem>
+                    <SelectItem value="none">No Template</SelectItem>
                     {templates.filter(t => t.isActive).map((template) => (
                       <SelectItem key={template.id} value={template.id}>
                         {template.name} - {template.subject}
