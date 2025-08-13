@@ -39,7 +39,6 @@ function Router() {
           <Route path="/guests" component={Guests} />
           <Route path="/payments" component={Payments} />
           <Route path="/invoices" component={Invoices} />
-          <Route path="/electricity" component={Electricity} />
           <Route path="/meter-readings" component={MeterReadings} />
           <Route path="/messaging" component={Messaging} />
           <Route path="/complaints" component={Complaints} />

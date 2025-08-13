@@ -505,9 +505,9 @@ export default function RoomsPage() {
                     render={({ field }) => (
                       <FormItem className="flex items-center justify-between space-y-0">
                         <div className="space-y-1">
-                          <FormLabel className="text-sm font-medium">Auto-calculate electricity charges</FormLabel>
+                          <FormLabel className="text-sm font-medium">Use room electricity rate</FormLabel>
                           <p className="text-xs text-gray-600">
-                            Enable to automatically calculate electricity charges based on meter readings
+                            Override meter reading rate with room-specific rate for billing
                           </p>
                         </div>
                         <FormControl>
@@ -541,7 +541,7 @@ export default function RoomsPage() {
                           />
                         </FormControl>
                         <p className="text-xs text-gray-600">
-                          Rate charged per kilowatt-hour (kWh) unit consumed
+                          Rate to override meter reading rate for this room's billing
                         </p>
                         <FormMessage />
                       </FormItem>

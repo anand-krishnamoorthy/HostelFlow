@@ -76,12 +76,6 @@ const navigationItems = [
     badge: null,
   },
   {
-    title: "Electricity",
-    icon: Zap,
-    href: "/electricity",
-    badge: null,
-  },
-  {
     title: "Meter Readings",
     icon: BarChart3,
     href: "/meter-readings",

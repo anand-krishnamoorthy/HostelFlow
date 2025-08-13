@@ -524,48 +524,10 @@ export class DatabaseStorage implements IStorage {
     });
     totalAmount += proratedRent;
 
-    // Get room information to check if electricity is included
+    // Get room information to check electricity configuration
     const [roomData] = await db.select().from(rooms).where(eq(rooms.id, booking.roomId));
-    
-    // Check for manual electricity charges (base AC charges - prorated)
-    const electricityCharge = await db.select().from(electricityCharges)
-      .where(and(
-        eq(electricityCharges.roomId, booking.roomId),
-        eq(electricityCharges.bookingId, booking.id),
-        eq(electricityCharges.isActive, true)
-      ));
 
-    if (electricityCharge.length > 0) {
-      const charge = electricityCharge[0];
-      let monthlyElectricityAmount = parseFloat(charge.baseElectricityCharge?.toString() || '0');
-      
-      if (charge.hasAC) {
-        monthlyElectricityAmount += parseFloat(charge.acChargePerMonth?.toString() || '0');
-      }
-
-      if (monthlyElectricityAmount > 0) {
-        // Prorate electricity charges too
-        const proratedElectricity = (monthlyElectricityAmount * proratedDays) / totalDaysInMonth;
-        
-        await this.createInvoiceItem({
-          invoiceId: invoice.id,
-          bookingId: booking.id,
-          roomId: booking.roomId,
-          itemType: 'electricity',
-          description: `Electricity Charges - ${booking.guestName}${charge.hasAC ? ' (with AC)' : ''}\nBase Electricity: ₹${charge.baseElectricityCharge || 0}${charge.hasAC ? `\nAC Charges: ₹${charge.acChargePerMonth || 0}` : ''}\nTotal Monthly: ₹${monthlyElectricityAmount}\nProrated Calculation: ₹${monthlyElectricityAmount} × ${proratedDays} days ÷ ${totalDaysInMonth} total days = ₹${proratedElectricity.toFixed(2)}`,
-          quantity: '1',
-          unitRate: monthlyElectricityAmount.toString(),
-          amount: proratedElectricity.toFixed(2),
-          billingPeriodStart: actualBillingStart.toISOString().split('T')[0],
-          billingPeriodEnd: billingPeriodEnd.toISOString().split('T')[0],
-          proratedDays,
-          totalDaysInMonth,
-        });
-        totalAmount += proratedElectricity;
-      }
-    }
-
-    // Add meter reading charges (consumption-based electricity) - Always include if available
+    // Add electricity charges based on meter readings only
     const meterReadingResults = await db.select().from(meterReadings)
       .where(and(
         eq(meterReadings.roomId, booking.roomId),
@@ -574,7 +536,15 @@ export class DatabaseStorage implements IStorage {
       ));
 
     for (const reading of meterReadingResults) {
-      const consumptionAmount = parseFloat(reading.totalAmount.toString());
+      let effectiveRate = parseFloat(reading.ratePerUnit.toString());
+      
+      // Use room's electricity rate if configured and room has electricity included
+      if (roomData && roomData.electricityIncluded && roomData.electricityRatePerUnit) {
+        effectiveRate = parseFloat(roomData.electricityRatePerUnit.toString());
+      }
+      
+      const unitsConsumed = parseFloat(reading.unitsConsumed.toString());
+      const consumptionAmount = unitsConsumed * effectiveRate;
       
       await this.createInvoiceItem({
         invoiceId: invoice.id,
@@ -582,9 +552,9 @@ export class DatabaseStorage implements IStorage {
         roomId: booking.roomId,
         meterReadingId: reading.id,
         itemType: 'electricity',
-        description: `Meter Consumption - ${booking.guestName}\nMeter Number: ${reading.meterNumber}\nUnits Consumed: ${reading.unitsConsumed} units\nRate per Unit: ₹${reading.ratePerUnit}\nCalculation: ${reading.unitsConsumed} units × ₹${reading.ratePerUnit}/unit = ₹${consumptionAmount.toFixed(2)}`,
+        description: `Electricity Consumption - ${booking.guestName}\nMeter Number: ${reading.meterNumber}\nUnits Consumed: ${reading.unitsConsumed} units\nRate per Unit: ₹${effectiveRate}\nCalculation: ${reading.unitsConsumed} units × ₹${effectiveRate}/unit = ₹${consumptionAmount.toFixed(2)}`,
         quantity: reading.unitsConsumed.toString(),
-        unitRate: reading.ratePerUnit.toString(),
+        unitRate: effectiveRate.toString(),
         amount: consumptionAmount.toFixed(2),
         notes: `Meter: ${reading.meterNumber}, Reading Period: ${reading.readingPeriod}`,
       });
@@ -594,35 +564,6 @@ export class DatabaseStorage implements IStorage {
       await db.update(meterReadings)
         .set({ isProcessed: true })
         .where(eq(meterReadings.id, reading.id));
-    }
-
-    // Add automatic electricity charges if room has electricity included but no manual charges exist
-    if (roomData && roomData.electricityIncluded && electricityCharge.length === 0 && meterReadingResults.length === 0) {
-      // Calculate automatic electricity charges based on room rate
-      const roomRate = parseFloat(roomData.electricityRatePerUnit?.toString() || '0');
-      
-      if (roomRate > 0) {
-        // Estimate typical monthly consumption (default 100 units if no meter reading)
-        const estimatedUnits = 100; // Default consumption for billing
-        const electricityAmount = estimatedUnits * roomRate;
-        const proratedElectricity = (electricityAmount * proratedDays) / totalDaysInMonth;
-        
-        await this.createInvoiceItem({
-          invoiceId: invoice.id,
-          bookingId: booking.id,
-          roomId: booking.roomId,
-          itemType: 'electricity',
-          description: `Auto Electricity Charges - ${booking.guestName}\nEstimated Monthly Consumption: ${estimatedUnits} units\nRate per Unit: ₹${roomRate}\nTotal Monthly: ₹${electricityAmount}\nProrated Calculation: ₹${electricityAmount} × ${proratedDays} days ÷ ${totalDaysInMonth} total days = ₹${proratedElectricity.toFixed(2)}\n\nNote: This is an estimated charge. Actual consumption will be calculated when meter readings are available.`,
-          quantity: estimatedUnits.toString(),
-          unitRate: roomRate.toString(),
-          amount: proratedElectricity.toFixed(2),
-          billingPeriodStart: actualBillingStart.toISOString().split('T')[0],
-          billingPeriodEnd: billingPeriodEnd.toISOString().split('T')[0],
-          proratedDays,
-          totalDaysInMonth,
-        });
-        totalAmount += proratedElectricity;
-      }
     }
 
     // Update invoice total
