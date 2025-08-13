@@ -22,12 +22,12 @@ export function CheckInModal({ open, onOpenChange }: CheckInModalProps) {
   const queryClient = useQueryClient();
   const [selectedPropertyId, setSelectedPropertyId] = useState<string>("");
 
-  const { data: properties = [] } = useQuery({
+  const { data: properties = [] } = useQuery<any[]>({
     queryKey: ['/api/properties'],
     enabled: open,
   });
 
-  const { data: availableRooms = [] } = useQuery({
+  const { data: availableRooms = [] } = useQuery<any[]>({
     queryKey: ['/api/rooms/available', selectedPropertyId],
     enabled: !!selectedPropertyId,
   });
@@ -69,6 +69,7 @@ export function CheckInModal({ open, onOpenChange }: CheckInModalProps) {
       setSelectedPropertyId("");
     },
     onError: (error: Error) => {
+      console.error("Booking creation error:", error);
       if (isUnauthorizedError(error)) {
         toast({
           title: "Unauthorized",
@@ -82,13 +83,14 @@ export function CheckInModal({ open, onOpenChange }: CheckInModalProps) {
       }
       toast({
         title: "Error",
-        description: "Failed to check in guest",
+        description: error.message || "Failed to check in guest",
         variant: "destructive",
       });
     },
   });
 
   const onSubmit = (data: InsertBooking) => {
+    console.log("Form submission data:", data);
     createBookingMutation.mutate(data);
   };
 
