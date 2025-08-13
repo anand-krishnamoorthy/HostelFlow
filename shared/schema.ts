@@ -236,7 +236,7 @@ export const communications = pgTable("communications", {
   recipientPhone: varchar("recipient_phone").notNull(),
   recipientName: varchar("recipient_name").notNull(),
   messageType: varchar("message_type").notNull(), // 'booking_confirmation', 'payment_reminder', 'check_in_reminder', etc.
-  channel: varchar("channel").notNull(), // 'whatsapp', 'sms'
+  channel: varchar("channel").notNull(), // 'sms'
   subject: varchar("subject"),
   messageContent: text("message_content").notNull(),
   templateUsed: varchar("template_used"), // Template identifier
@@ -287,6 +287,12 @@ export const insertMessageTemplateSchema = createInsertSchema(messageTemplates).
   createdAt: true,
   updatedAt: true,
 });
+
+// Types
+export type Communication = typeof communications.$inferSelect;
+export type InsertCommunication = typeof communications.$inferInsert;
+export type MessageTemplate = typeof messageTemplates.$inferSelect;
+export type InsertMessageTemplate = typeof messageTemplates.$inferInsert;
 
 // Relations
 export const propertiesRelations = relations(properties, ({ one, many }) => ({

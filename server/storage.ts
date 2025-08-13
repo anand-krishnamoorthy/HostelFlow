@@ -35,6 +35,10 @@ import {
   type InsertElectricityCharge,
   type MeterReading,
   type InsertMeterReading,
+  communications,
+  messageTemplates,
+  type InsertCommunication,
+  type InsertMessageTemplate,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and, sql, count } from "drizzle-orm";
@@ -104,6 +108,16 @@ export interface IStorage {
   
   // Dashboard statistics
   getDashboardStats(): Promise<any>;
+  
+  // Communication operations
+  getCommunications(): Promise<any[]>;
+  createCommunication(communication: InsertCommunication): Promise<any>;
+  updateCommunicationStatus(id: string, status: string): Promise<any>;
+  
+  // Message template operations
+  getMessageTemplates(): Promise<any[]>;
+  createMessageTemplate(template: InsertMessageTemplate): Promise<any>;
+  updateMessageTemplate(id: string, template: Partial<InsertMessageTemplate>): Promise<any>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -745,6 +759,44 @@ export class DatabaseStorage implements IStorage {
       .where(eq(meterReadings.id, id))
       .returning();
     return processedReading;
+  }
+
+  // Communication operations
+  async getCommunications(): Promise<any[]> {
+    return await db.select().from(communications).orderBy(desc(communications.createdAt));
+  }
+
+  async createCommunication(communication: InsertCommunication): Promise<any> {
+    const [newCommunication] = await db.insert(communications).values(communication).returning();
+    return newCommunication;
+  }
+
+  async updateCommunicationStatus(id: string, status: string): Promise<any> {
+    const [updatedCommunication] = await db
+      .update(communications)
+      .set({ status, updatedAt: new Date() })
+      .where(eq(communications.id, id))
+      .returning();
+    return updatedCommunication;
+  }
+
+  // Message template operations
+  async getMessageTemplates(): Promise<any[]> {
+    return await db.select().from(messageTemplates).orderBy(desc(messageTemplates.createdAt));
+  }
+
+  async createMessageTemplate(template: InsertMessageTemplate): Promise<any> {
+    const [newTemplate] = await db.insert(messageTemplates).values(template).returning();
+    return newTemplate;
+  }
+
+  async updateMessageTemplate(id: string, template: Partial<InsertMessageTemplate>): Promise<any> {
+    const [updatedTemplate] = await db
+      .update(messageTemplates)
+      .set({ ...template, updatedAt: new Date() })
+      .where(eq(messageTemplates.id, id))
+      .returning();
+    return updatedTemplate;
   }
 }
 

@@ -2,6 +2,7 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { setupAuth, isAuthenticated } from "./replitAuth";
+import { messagingService } from "./messaging";
 import { 
   insertPropertySchema,
   insertRoomSchema,
@@ -881,6 +882,134 @@ export async function registerRoutes(app: Express): Promise<Server> {
         available: false, 
         reason: 'Server error while validating bed availability' 
       });
+    }
+  });
+
+  // Communication routes
+  app.get('/api/communications', isAuthenticated, async (req, res) => {
+    try {
+      const communications = await storage.getCommunications();
+      res.json(communications);
+    } catch (error) {
+      console.error("Error fetching communications:", error);
+      res.status(500).json({ message: "Failed to fetch communications" });
+    }
+  });
+
+  app.post('/api/communications/send', isAuthenticated, async (req, res) => {
+    try {
+      const { recipientType, recipientId, messageType, content, phone, name } = req.body;
+      
+      const recipient = {
+        id: recipientId,
+        name: name,
+        phone: phone,
+        type: recipientType
+      };
+
+      const success = await messagingService.sendMessage(recipient, messageType, content);
+      
+      if (success) {
+        res.json({ success: true, message: "Message sent successfully" });
+      } else {
+        res.status(500).json({ success: false, message: "Failed to send message" });
+      }
+    } catch (error) {
+      console.error("Error sending message:", error);
+      res.status(500).json({ message: "Failed to send message" });
+    }
+  });
+
+  app.post('/api/communications/booking-confirmation/:bookingId', isAuthenticated, async (req, res) => {
+    try {
+      const { bookingId } = req.params;
+      const success = await messagingService.sendBookingConfirmation(bookingId);
+      
+      if (success) {
+        res.json({ success: true, message: "Booking confirmation sent" });
+      } else {
+        res.status(500).json({ success: false, message: "Failed to send confirmation" });
+      }
+    } catch (error) {
+      console.error("Error sending booking confirmation:", error);
+      res.status(500).json({ message: "Failed to send booking confirmation" });
+    }
+  });
+
+  app.post('/api/communications/payment-reminder/:bookingId', isAuthenticated, async (req, res) => {
+    try {
+      const { bookingId } = req.params;
+      const { amount, dueDate } = req.body;
+      
+      const success = await messagingService.sendPaymentReminder(
+        bookingId,
+        parseFloat(amount),
+        new Date(dueDate)
+      );
+      
+      if (success) {
+        res.json({ success: true, message: "Payment reminder sent" });
+      } else {
+        res.status(500).json({ success: false, message: "Failed to send reminder" });
+      }
+    } catch (error) {
+      console.error("Error sending payment reminder:", error);
+      res.status(500).json({ message: "Failed to send payment reminder" });
+    }
+  });
+
+  // Message template routes
+  app.get('/api/message-templates', isAuthenticated, async (req, res) => {
+    try {
+      const templates = await storage.getMessageTemplates();
+      res.json(templates);
+    } catch (error) {
+      console.error("Error fetching message templates:", error);
+      res.status(500).json({ message: "Failed to fetch templates" });
+    }
+  });
+
+  app.post('/api/message-templates', isAuthenticated, async (req, res) => {
+    try {
+      const userId = req.user?.claims?.sub;
+      const templateData = { ...req.body, createdBy: userId };
+      
+      const template = await storage.createMessageTemplate(templateData);
+      res.status(201).json(template);
+    } catch (error) {
+      console.error("Error creating message template:", error);
+      res.status(500).json({ message: "Failed to create template" });
+    }
+  });
+
+  app.put('/api/message-templates/:id', isAuthenticated, async (req, res) => {
+    try {
+      const { id } = req.params;
+      const template = await storage.updateMessageTemplate(id, req.body);
+      res.json(template);
+    } catch (error) {
+      console.error("Error updating message template:", error);
+      res.status(500).json({ message: "Failed to update template" });
+    }
+  });
+
+  // Twilio webhook for message status updates
+  app.post('/webhook/twilio/status', async (req, res) => {
+    try {
+      const { MessageSid, MessageStatus, Timestamp } = req.body;
+      
+      if (MessageSid && MessageStatus) {
+        await messagingService.updateMessageStatus(
+          MessageSid,
+          MessageStatus.toLowerCase(),
+          Timestamp ? new Date(Timestamp) : undefined
+        );
+      }
+      
+      res.status(200).send('OK');
+    } catch (error) {
+      console.error("Error processing Twilio webhook:", error);
+      res.status(500).send('Error');
     }
   });
 

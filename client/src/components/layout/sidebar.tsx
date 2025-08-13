@@ -16,7 +16,8 @@ import {
   BarChart3,
   LogOut,
   FileText,
-  Zap
+  Zap,
+  MessageSquare
 } from "lucide-react";
 
 const navigationItems = [
@@ -84,6 +85,12 @@ const navigationItems = [
     title: "Meter Readings",
     icon: BarChart3,
     href: "/meter-readings",
+    badge: null,
+  },
+  {
+    title: "Messaging",
+    icon: MessageSquare,
+    href: "/messaging",
     badge: null,
   },
   {

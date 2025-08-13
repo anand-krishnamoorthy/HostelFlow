@@ -21,11 +21,10 @@ export interface MessageOptions {
   template?: string;
   variables?: Record<string, string>;
   scheduledFor?: Date;
-  channel?: 'whatsapp' | 'sms' | 'auto';
+  channel?: 'sms';
 }
 
 export class MessagingService {
-  private whatsappNumber = process.env.TWILIO_WHATSAPP_NUMBER || '+14155238886';
   private smsNumber = process.env.TWILIO_SMS_NUMBER;
 
   /**
@@ -38,7 +37,7 @@ export class MessagingService {
     options: MessageOptions = {}
   ): Promise<boolean> {
     try {
-      const { template, variables = {}, scheduledFor, channel = 'auto' } = options;
+      const { template, variables = {}, scheduledFor, channel = 'sms' } = options;
       
       // If scheduled, save for later sending
       if (scheduledFor && scheduledFor > new Date()) {
@@ -66,35 +65,14 @@ export class MessagingService {
         messageType,
         messageContent: processedContent,
         templateUsed: template,
-        channel: channel === 'auto' ? 'whatsapp' : channel,
+        channel: 'sms',
         status: 'pending',
       }).returning();
 
-      // Determine channel and send
-      let success = false;
-      let externalId = '';
-      let finalChannel = channel;
-
-      if (channel === 'whatsapp' || channel === 'auto') {
-        try {
-          const result = await this.sendWhatsAppMessage(recipient.phone, processedContent);
-          success = true;
-          externalId = result.sid;
-          finalChannel = 'whatsapp';
-        } catch (error) {
-          console.warn('WhatsApp failed, falling back to SMS:', error);
-          if (channel === 'auto') {
-            const result = await this.sendSMSMessage(recipient.phone, processedContent);
-            success = true;
-            externalId = result.sid;
-            finalChannel = 'sms';
-          }
-        }
-      } else if (channel === 'sms') {
-        const result = await this.sendSMSMessage(recipient.phone, processedContent);
-        success = true;
-        externalId = result.sid;
-      }
+      // Send SMS message
+      const result = await this.sendSMSMessage(recipient.phone, processedContent);
+      const success = true;
+      const externalId = result.sid;
 
       // Update communication log
       await db.update(communications)
@@ -102,7 +80,7 @@ export class MessagingService {
           status: success ? 'sent' : 'failed',
           externalMessageId: externalId,
           sentAt: success ? new Date() : undefined,
-          channel: finalChannel,
+          channel: 'sms',
           updatedAt: new Date(),
         })
         .where(eq(communications.id, communication.id));
@@ -114,16 +92,7 @@ export class MessagingService {
     }
   }
 
-  /**
-   * Send WhatsApp message
-   */
-  private async sendWhatsAppMessage(to: string, body: string) {
-    return await twilioClient.messages.create({
-      from: `whatsapp:${this.whatsappNumber}`,
-      to: `whatsapp:${to}`,
-      body,
-    });
-  }
+
 
   /**
    * Send SMS message
@@ -182,7 +151,7 @@ export class MessagingService {
       messageType,
       messageContent: content,
       templateUsed: options.template,
-      channel: options.channel === 'auto' ? 'whatsapp' : options.channel || 'whatsapp',
+      channel: 'sms',
       status: 'pending',
       scheduledFor: options.scheduledFor,
     });
@@ -383,7 +352,7 @@ export class MessagingService {
             recipient,
             message.messageType,
             message.messageContent,
-            { channel: message.channel as 'whatsapp' | 'sms' }
+            { channel: 'sms' }
           );
         }
       }
