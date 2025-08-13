@@ -166,6 +166,8 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createRoom(room: InsertRoom): Promise<Room> {
+    // Note: Room creation with auto bed generation is now handled in routes.ts
+    // This method is kept for backward compatibility
     const [newRoom] = await db.insert(rooms).values(room).returning();
     return newRoom;
   }
@@ -230,19 +232,7 @@ export class DatabaseStorage implements IStorage {
       ));
   }
 
-  async initializeBedsForRoom(roomId: string, totalBeds: number): Promise<Bed[]> {
-    const bedData: InsertBed[] = [];
-    for (let i = 1; i <= totalBeds; i++) {
-      bedData.push({
-        roomId: roomId,
-        bedNumber: `B${i}`,
-        isOccupied: false,
-        isActive: true,
-      });
-    }
-    
-    return await db.insert(beds).values(bedData).returning();
-  }
+  // Note: initializeBedsForRoom removed - beds are now created automatically during room creation
   
   // Lead operations
   async getLeads(): Promise<Lead[]> {
@@ -429,28 +419,7 @@ export class DatabaseStorage implements IStorage {
     return db.select().from(invoiceItems).where(eq(invoiceItems.invoiceId, invoiceId));
   }
 
-  // Electricity Charges operations
-  async createElectricityCharge(charge: InsertElectricityCharge): Promise<ElectricityCharge> {
-    const [newCharge] = await db.insert(electricityCharges).values(charge).returning();
-    return newCharge;
-  }
-
-  async getElectricityCharges(): Promise<ElectricityCharge[]> {
-    return db.select().from(electricityCharges).where(eq(electricityCharges.isActive, true));
-  }
-
-  async getElectricityChargesByRoom(roomId: string): Promise<ElectricityCharge[]> {
-    return db.select().from(electricityCharges)
-      .where(and(eq(electricityCharges.roomId, roomId), eq(electricityCharges.isActive, true)));
-  }
-
-  async updateElectricityCharge(id: string, updates: Partial<InsertElectricityCharge>): Promise<ElectricityCharge> {
-    const [updatedCharge] = await db.update(electricityCharges)
-      .set({ ...updates, updatedAt: new Date() })
-      .where(eq(electricityCharges.id, id))
-      .returning();
-    return updatedCharge;
-  }
+  // Electricity Charges operations (duplicates removed)
 
   // Generate monthly invoice for a property
   async generateMonthlyInvoice(propertyId: string, month: string): Promise<Invoice> {
@@ -540,6 +509,11 @@ export class DatabaseStorage implements IStorage {
   async createElectricityCharge(charge: InsertElectricityCharge): Promise<ElectricityCharge> {
     const [newCharge] = await db.insert(electricityCharges).values(charge).returning();
     return newCharge;
+  }
+
+  async getElectricityChargesByRoom(roomId: string): Promise<ElectricityCharge[]> {
+    return db.select().from(electricityCharges)
+      .where(and(eq(electricityCharges.roomId, roomId), eq(electricityCharges.isActive, true)));
   }
 
   async updateElectricityCharge(id: string, charge: Partial<InsertElectricityCharge>): Promise<ElectricityCharge> {

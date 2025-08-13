@@ -116,8 +116,33 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post('/api/rooms', isAuthenticated, async (req, res) => {
     try {
       const data = insertRoomSchema.parse(req.body);
-      const room = await storage.createRoom(data);
-      res.status(201).json(room);
+      
+      // Use transaction to create room and beds together
+      const result = await db.transaction(async (tx) => {
+        // Create the room first
+        const [newRoom] = await tx.insert(rooms).values(data).returning();
+        
+        // Automatically create beds for the room
+        const bedPromises = [];
+        for (let i = 1; i <= data.totalBeds; i++) {
+          const bedNumber = `B${i}`;
+          bedPromises.push(
+            tx.insert(beds).values({
+              roomId: newRoom.id,
+              bedNumber,
+              isOccupied: false,
+              isActive: true,
+            })
+          );
+        }
+        
+        // Create all beds
+        await Promise.all(bedPromises);
+        
+        return newRoom;
+      });
+      
+      res.status(201).json(result);
     } catch (error) {
       console.error("Error creating room:", error);
       res.status(400).json({ message: "Failed to create room" });
@@ -172,50 +197,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post('/api/beds/initialize/:roomId', isAuthenticated, async (req, res) => {
-    try {
-      const { roomId } = req.params;
-      const room = await storage.getRoom(roomId);
-      if (!room) {
-        return res.status(404).json({ message: "Room not found" });
-      }
-      
-      // Check if beds already exist for this room
-      const existingBeds = await storage.getBeds(roomId);
-      if (existingBeds.length > 0) {
-        return res.json(existingBeds);
-      }
-      
-      const beds = await storage.initializeBedsForRoom(roomId, room.totalBeds);
-      res.json(beds);
-    } catch (error) {
-      console.error("Error initializing beds:", error);
-      res.status(500).json({ message: "Failed to initialize beds" });
-    }
-  });
-
-  // Initialize beds for all existing rooms
-  app.post('/api/beds/initialize-all', isAuthenticated, async (req, res) => {
-    try {
-      const rooms = await storage.getRooms();
-      const results = [];
-      
-      for (const room of rooms) {
-        const existingBeds = await storage.getBeds(room.id);
-        if (existingBeds.length === 0) {
-          const beds = await storage.initializeBedsForRoom(room.id, room.totalBeds);
-          results.push({ roomId: room.id, roomNumber: room.roomNumber, bedsCreated: beds.length });
-        } else {
-          results.push({ roomId: room.id, roomNumber: room.roomNumber, bedsCreated: 0, message: 'Beds already exist' });
-        }
-      }
-      
-      res.json({ message: "Bed initialization completed", results });
-    } catch (error) {
-      console.error("Error initializing all beds:", error);
-      res.status(500).json({ message: "Failed to initialize beds for all rooms" });
-    }
-  });
+  // Note: Bed initialization endpoints removed - beds are now automatically created when rooms are created
 
   // Lead routes
   app.get('/api/leads', isAuthenticated, async (req, res) => {
@@ -294,7 +276,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Use database transaction to prevent race conditions
       const result = await db.transaction(async (tx) => {
         // 1. Check if bed exists and get current status
-        const [bed] = await tx.select().from(beds).where(eq(beds.id, data.bedId));
+        const bedQuery = await tx.select().from(beds).where(eq(beds.id, data.bedId));
+        const bed = bedQuery[0];
         if (!bed) {
           throw new Error("Bed not found");
         }
@@ -305,20 +288,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
 
         // 3. Double-check: Verify no active booking exists for this bed
-        const [existingBooking] = await tx
+        const existingBookingQuery = await tx
           .select()
           .from(bookings)
           .where(and(
             eq(bookings.bedId, data.bedId),
             eq(bookings.status, 'active')
           ));
+        const existingBooking = existingBookingQuery[0];
 
         if (existingBooking) {
           throw new Error("Bed already has an active booking");
         }
 
         // 4. Verify room capacity hasn't been exceeded
-        const [room] = await tx.select().from(rooms).where(eq(rooms.id, data.roomId));
+        const roomQuery = await tx.select().from(rooms).where(eq(rooms.id, data.roomId));
+        const room = roomQuery[0];
         if (!room) {
           throw new Error("Room not found");
         }
@@ -384,7 +369,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
               .where(eq(beds.id, currentBooking.bedId));
 
             // Update room occupancy count
-            const [room] = await tx.select().from(rooms).where(eq(rooms.id, currentBooking.roomId));
+            const roomQuery = await tx.select().from(rooms).where(eq(rooms.id, currentBooking.roomId));
+            const room = roomQuery[0];
             if (room && room.occupiedBeds > 0) {
               await tx
                 .update(rooms)

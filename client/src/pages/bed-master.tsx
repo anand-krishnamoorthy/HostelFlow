@@ -113,28 +113,7 @@ export default function BedMasterPage() {
     },
   });
 
-  // Initialize all beds mutation
-  const initializeAllBedsMutation = useMutation({
-    mutationFn: async () => {
-      await apiRequest("POST", "/api/beds/initialize");
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/beds'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/beds/detailed'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/rooms'] });
-      toast({
-        title: "Success",
-        description: "All beds initialized successfully",
-      });
-    },
-    onError: (error: Error) => {
-      toast({
-        title: "Error",
-        description: error.message || "Failed to initialize beds",
-        variant: "destructive",
-      });
-    },
-  });
+  // Note: Bed initialization is now automatic when creating rooms
 
   const onSubmit = (data: FormData) => {
     createBedMutation.mutate(data);
@@ -190,18 +169,9 @@ export default function BedMasterPage() {
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
         <div>
           <h1 className="text-3xl font-bold">Bed Master</h1>
-          <p className="text-muted-foreground">Comprehensive bed management across all properties</p>
+          <p className="text-muted-foreground">Comprehensive bed management across all properties. Beds are automatically created when you add rooms.</p>
         </div>
         <div className="flex gap-3">
-          <Button
-            onClick={() => initializeAllBedsMutation.mutate()}
-            disabled={initializeAllBedsMutation.isPending}
-            variant="outline"
-            data-testid="button-initialize-all-beds"
-          >
-            <Bed className="w-4 h-4 mr-2" />
-            {initializeAllBedsMutation.isPending ? 'Initializing...' : 'Initialize All Beds'}
-          </Button>
           <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
             <DialogTrigger asChild>
               <Button data-testid="button-add-bed">

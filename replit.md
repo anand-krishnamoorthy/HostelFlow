@@ -77,3 +77,9 @@ Preferred communication style: Simple, everyday language.
 - **Advanced Billing Features**: Property-wise invoice organization, status tracking (draft, sent, paid, overdue), and itemized billing
 - **Enhanced User Interface**: New navigation sections for invoice and electricity management with intuitive forms and data visualization
 - **Database Expansion**: Added invoices, invoice_items, and electricity_charges tables with proper relationships to existing entities
+
+## Recent Improvements (August 2025)
+- **Automatic Bed Creation**: Beds are now automatically created when rooms are added, eliminating the need for separate bed initialization
+- **Streamlined Workflow**: Removed redundant "Initialize All Beds" functionality and updated bed master interface descriptions
+- **Comprehensive Double-Booking Prevention**: Implemented database transaction-based booking with multi-layer validation to prevent race conditions and ensure bed availability integrity
+- **Real-Time Validation**: Added bed availability validation endpoints with immediate feedback during booking process
