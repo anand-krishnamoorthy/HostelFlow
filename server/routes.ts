@@ -199,7 +199,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Note: Beds are automatically created when rooms are created - no separate initialization needed
+  app.post('/api/beds', isAuthenticated, async (req, res) => {
+    try {
+      const data = insertBedSchema.parse(req.body);
+      
+      // Check if bed number already exists in the room
+      const existingBeds = await storage.getBeds(data.roomId);
+      const bedExists = existingBeds.some(bed => bed.bedNumber === data.bedNumber);
+      
+      if (bedExists) {
+        return res.status(400).json({ message: `Bed ${data.bedNumber} already exists in this room` });
+      }
+      
+      const bed = await storage.createBed(data);
+      res.status(201).json(bed);
+    } catch (error) {
+      console.error("Error creating bed:", error);
+      res.status(400).json({ message: "Failed to create bed" });
+    }
+  });
+
+  // Note: Beds are automatically created when rooms are created - but can also be added manually
 
   // Lead routes
   app.get('/api/leads', isAuthenticated, async (req, res) => {
