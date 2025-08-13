@@ -248,7 +248,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Booking routes
   app.get('/api/bookings', isAuthenticated, async (req, res) => {
     try {
-      const bookings = await storage.getBookingsWithDetails();
+      const bookings = await storage.getBookings();
       res.json(bookings);
     } catch (error) {
       console.error("Error fetching bookings:", error);

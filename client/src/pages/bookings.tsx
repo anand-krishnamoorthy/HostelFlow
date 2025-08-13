@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import { useQuery } from "@tanstack/react-query";
@@ -22,6 +22,7 @@ export default function Bookings() {
   const [showImportModal, setShowImportModal] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [propertyFilter, setPropertyFilter] = useState("all");
 
   // Redirect to login if not authenticated
   useEffect(() => {
@@ -43,13 +44,51 @@ export default function Bookings() {
     enabled: isAuthenticated,
   });
 
-  // Filter bookings based on search and status
+  const { data: properties = [] } = useQuery<any[]>({
+    queryKey: ['/api/properties'],
+    enabled: isAuthenticated,
+  });
+
+  const { data: rooms = [] } = useQuery<any[]>({
+    queryKey: ['/api/rooms'],
+    enabled: isAuthenticated,
+  });
+
+  const { data: beds = [] } = useQuery<any[]>({
+    queryKey: ['/api/beds/detailed'],
+    enabled: isAuthenticated,
+  });
+
+  // Create lookup maps for efficient data retrieval
+  const propertyMap = useMemo(() => {
+    return properties.reduce((acc: any, property: any) => {
+      acc[property.id] = property;
+      return acc;
+    }, {});
+  }, [properties]);
+
+  const roomMap = useMemo(() => {
+    return rooms.reduce((acc: any, room: any) => {
+      acc[room.id] = room;
+      return acc;
+    }, {});
+  }, [rooms]);
+
+  const bedMap = useMemo(() => {
+    return beds.reduce((acc: any, bed: any) => {
+      acc[bed.id] = bed;
+      return acc;
+    }, {});
+  }, [beds]);
+
+  // Filter bookings based on search, status, and property
   const filteredBookings = bookings.filter((booking: any) => {
     const matchesSearch = booking.guestName.toLowerCase().includes(searchTerm.toLowerCase()) ||
                          booking.guestPhone.includes(searchTerm) ||
                          booking.guestEmail?.toLowerCase().includes(searchTerm.toLowerCase());
     const matchesStatus = statusFilter === "all" || booking.status === statusFilter;
-    return matchesSearch && matchesStatus;
+    const matchesProperty = propertyFilter === "all" || booking.propertyId === propertyFilter;
+    return matchesSearch && matchesStatus && matchesProperty;
   });
 
   // Booking stats
@@ -211,6 +250,19 @@ export default function Bookings() {
                     />
                   </div>
                 </div>
+                <Select value={propertyFilter} onValueChange={setPropertyFilter}>
+                  <SelectTrigger className="w-full md:w-48" data-testid="select-property-filter">
+                    <SelectValue placeholder="Filter by property" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Properties</SelectItem>
+                    {properties.map((property: any) => (
+                      <SelectItem key={property.id} value={property.id}>
+                        {property.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
                 <Select value={statusFilter} onValueChange={setStatusFilter}>
                   <SelectTrigger className="w-full md:w-48" data-testid="select-status-filter">
                     <SelectValue placeholder="Filter by status" />
@@ -245,15 +297,15 @@ export default function Bookings() {
                 <div className="text-center py-12">
                   <CalendarDays className="h-16 w-16 mx-auto text-slate-300 mb-4" />
                   <h3 className="text-lg font-semibold text-slate-900 mb-2">
-                    {searchTerm || statusFilter !== "all" ? "No bookings found" : "No bookings available"}
+                    {searchTerm || statusFilter !== "all" || propertyFilter !== "all" ? "No bookings found" : "No bookings available"}
                   </h3>
                   <p className="text-slate-600 mb-6">
-                    {searchTerm || statusFilter !== "all" 
+                    {searchTerm || statusFilter !== "all" || propertyFilter !== "all"
                       ? "Try adjusting your filters to see more results"
                       : "Start by checking in your first guest"
                     }
                   </p>
-                  {!searchTerm && statusFilter === "all" && (
+                  {!searchTerm && statusFilter === "all" && propertyFilter === "all" && (
                     <Button onClick={() => setShowCheckInModal(true)} data-testid="button-first-checkin">
                       <Plus className="mr-2 h-4 w-4" />
                       First Check-in
@@ -267,7 +319,7 @@ export default function Bookings() {
                       <TableRow>
                         <TableHead>Guest Name</TableHead>
                         <TableHead>Contact</TableHead>
-                        <TableHead>Room</TableHead>
+                        <TableHead>Property & Room Details</TableHead>
                         <TableHead>Check-in Date</TableHead>
                         <TableHead>Monthly Rent</TableHead>
                         <TableHead>Status</TableHead>
@@ -275,35 +327,51 @@ export default function Bookings() {
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {filteredBookings.map((booking: any) => (
-                        <TableRow key={booking.id} data-testid={`row-booking-${booking.id}`}>
-                          <TableCell className="font-medium" data-testid={`text-guest-name-${booking.id}`}>
-                            {booking.guestName}
-                          </TableCell>
-                          <TableCell>
-                            <div className="space-y-1">
-                              <p className="text-sm" data-testid={`text-guest-phone-${booking.id}`}>
-                                {booking.guestPhone}
-                              </p>
-                              {booking.guestEmail && (
-                                <p className="text-xs text-slate-500" data-testid={`text-guest-email-${booking.id}`}>
-                                  {booking.guestEmail}
+                      {filteredBookings.map((booking: any) => {
+                        const property = propertyMap[booking.propertyId];
+                        const room = roomMap[booking.roomId];
+                        const bed = bedMap[booking.bedId];
+                        
+                        return (
+                          <TableRow key={booking.id} data-testid={`row-booking-${booking.id}`}>
+                            <TableCell className="font-medium" data-testid={`text-guest-name-${booking.id}`}>
+                              <div>
+                                <p>{booking.guestName}</p>
+                                <p className="text-xs text-slate-500">
+                                  ID: {booking.idProofType} - {booking.idProofNumber}
                                 </p>
-                              )}
-                            </div>
-                          </TableCell>
-                          <TableCell data-testid={`text-room-${booking.id}`}>
-                            {/* This would need room info from a join query */}
-                            Room ID: {booking.roomId}
-                          </TableCell>
-                          <TableCell className="text-sm" data-testid={`text-checkin-date-${booking.id}`}>
-                            {new Date(booking.checkInDate).toLocaleDateString()}
-                          </TableCell>
-                          <TableCell className="font-medium" data-testid={`text-monthly-rent-${booking.id}`}>
-                            ₹{parseFloat(booking.monthlyRent).toLocaleString()}
-                          </TableCell>
-                          <TableCell>
-                            <Badge 
+                              </div>
+                            </TableCell>
+                            <TableCell>
+                              <div className="space-y-1">
+                                <p className="text-sm" data-testid={`text-guest-phone-${booking.id}`}>
+                                  {booking.guestPhone || 'No phone'}
+                                </p>
+                                {booking.guestEmail && (
+                                  <p className="text-xs text-slate-500" data-testid={`text-guest-email-${booking.id}`}>
+                                    {booking.guestEmail}
+                                  </p>
+                                )}
+                              </div>
+                            </TableCell>
+                            <TableCell data-testid={`text-room-details-${booking.id}`}>
+                              <div className="space-y-1">
+                                <div className="flex items-center gap-1">
+                                  <span className="text-sm font-medium">{property?.name || 'Unknown Property'}</span>
+                                </div>
+                                <div className="text-xs text-slate-600">
+                                  Room {room?.roomNumber || 'N/A'} - Bed {bed?.bedNumber || 'N/A'}
+                                </div>
+                              </div>
+                            </TableCell>
+                            <TableCell className="text-sm" data-testid={`text-checkin-date-${booking.id}`}>
+                              {new Date(booking.checkInDate).toLocaleDateString()}
+                            </TableCell>
+                            <TableCell className="font-medium" data-testid={`text-monthly-rent-${booking.id}`}>
+                              ₹{parseFloat(booking.monthlyRent).toLocaleString()}
+                            </TableCell>
+                            <TableCell>
+                              <Badge 
                               variant={getStatusBadgeVariant(booking.status)}
                               className="flex items-center gap-1 w-fit"
                               data-testid={`badge-booking-status-${booking.id}`}
@@ -318,7 +386,8 @@ export default function Bookings() {
                             </Button>
                           </TableCell>
                         </TableRow>
-                      ))}
+                        );
+                      })}
                     </TableBody>
                   </Table>
                 </div>

@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import { useQuery } from "@tanstack/react-query";
@@ -43,6 +43,38 @@ export default function Guests() {
     queryKey: ['/api/properties'],
     enabled: isAuthenticated,
   });
+
+  const { data: rooms = [] } = useQuery<any[]>({
+    queryKey: ['/api/rooms'],
+    enabled: isAuthenticated,
+  });
+
+  const { data: beds = [] } = useQuery<any[]>({
+    queryKey: ['/api/beds/detailed'],
+    enabled: isAuthenticated,
+  });
+
+  // Create lookup maps for efficient data retrieval
+  const propertyMap = useMemo(() => {
+    return properties.reduce((acc: any, property: any) => {
+      acc[property.id] = property;
+      return acc;
+    }, {});
+  }, [properties]);
+
+  const roomMap = useMemo(() => {
+    return rooms.reduce((acc: any, room: any) => {
+      acc[room.id] = room;
+      return acc;
+    }, {});
+  }, [rooms]);
+
+  const bedMap = useMemo(() => {
+    return beds.reduce((acc: any, bed: any) => {
+      acc[bed.id] = bed;
+      return acc;
+    }, {});
+  }, [beds]);
 
   // Filter guests based on search, status, and property
   const filteredGuests = bookings.filter((booking: any) => {
@@ -237,10 +269,10 @@ export default function Guests() {
                 <div className="text-center py-12">
                   <UserCheck className="h-16 w-16 mx-auto text-slate-300 mb-4" />
                   <h3 className="text-lg font-semibold text-slate-900 mb-2">
-                    {searchTerm || statusFilter !== "all" ? "No guests found" : "No guests available"}
+                    {searchTerm || statusFilter !== "all" || propertyFilter !== "all" ? "No guests found" : "No guests available"}
                   </h3>
                   <p className="text-slate-600 mb-6">
-                    {searchTerm || statusFilter !== "all" 
+                    {searchTerm || statusFilter !== "all" || propertyFilter !== "all"
                       ? "Try adjusting your filters to see more results"
                       : "Guests will appear here after they check in"
                     }
@@ -261,66 +293,72 @@ export default function Guests() {
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {filteredGuests.map((guest: any) => (
-                        <TableRow key={guest.id} data-testid={`row-guest-${guest.id}`}>
-                          <TableCell className="font-medium" data-testid={`text-guest-name-${guest.id}`}>
-                            <div>
-                              <p>{guest.guestName}</p>
-                              <p className="text-xs text-slate-500">
-                                ID: {guest.idProofType} - {guest.idProofNumber}
-                              </p>
-                            </div>
-                          </TableCell>
-                          <TableCell>
-                            <div className="space-y-1">
-                              <div className="flex items-center gap-1">
-                                <Phone className="h-3 w-3 text-slate-400" />
-                                <span className="text-sm" data-testid={`text-guest-phone-${guest.id}`}>
-                                  {guest.guestPhone}
-                                </span>
+                      {filteredGuests.map((guest: any) => {
+                        const property = propertyMap[guest.propertyId];
+                        const room = roomMap[guest.roomId];
+                        const bed = bedMap[guest.bedId];
+                        
+                        return (
+                          <TableRow key={guest.id} data-testid={`row-guest-${guest.id}`}>
+                            <TableCell className="font-medium" data-testid={`text-guest-name-${guest.id}`}>
+                              <div>
+                                <p>{guest.guestName}</p>
+                                <p className="text-xs text-slate-500">
+                                  ID: {guest.idProofType} - {guest.idProofNumber}
+                                </p>
                               </div>
-                              {guest.guestEmail && (
+                            </TableCell>
+                            <TableCell>
+                              <div className="space-y-1">
                                 <div className="flex items-center gap-1">
-                                  <Mail className="h-3 w-3 text-slate-400" />
-                                  <span className="text-xs text-slate-500" data-testid={`text-guest-email-${guest.id}`}>
-                                    {guest.guestEmail}
+                                  <Phone className="h-3 w-3 text-slate-400" />
+                                  <span className="text-sm" data-testid={`text-guest-phone-${guest.id}`}>
+                                    {guest.guestPhone || 'No phone'}
                                   </span>
                                 </div>
-                              )}
-                            </div>
-                          </TableCell>
-                          <TableCell data-testid={`text-room-details-${guest.id}`}>
-                            <div className="space-y-1">
-                              <div className="flex items-center gap-1">
-                                <MapPin className="h-3 w-3 text-slate-400" />
-                                <span className="text-sm font-medium">{guest.propertyName}</span>
+                                {guest.guestEmail && (
+                                  <div className="flex items-center gap-1">
+                                    <Mail className="h-3 w-3 text-slate-400" />
+                                    <span className="text-xs text-slate-500" data-testid={`text-guest-email-${guest.id}`}>
+                                      {guest.guestEmail}
+                                    </span>
+                                  </div>
+                                )}
                               </div>
-                              <div className="text-xs text-slate-600">
-                                Room {guest.roomNumber} - Bed {guest.bedNumber}
+                            </TableCell>
+                            <TableCell data-testid={`text-room-details-${guest.id}`}>
+                              <div className="space-y-1">
+                                <div className="flex items-center gap-1">
+                                  <MapPin className="h-3 w-3 text-slate-400" />
+                                  <span className="text-sm font-medium">{property?.name || 'Unknown Property'}</span>
+                                </div>
+                                <div className="text-xs text-slate-600">
+                                  Room {room?.roomNumber || 'N/A'} - Bed {bed?.bedNumber || 'N/A'}
+                                </div>
                               </div>
-                            </div>
-                          </TableCell>
-                          <TableCell className="text-sm" data-testid={`text-checkin-date-${guest.id}`}>
-                            {new Date(guest.checkInDate).toLocaleDateString()}
-                          </TableCell>
-                          <TableCell className="font-medium" data-testid={`text-monthly-rent-${guest.id}`}>
-                            ₹{parseFloat(guest.monthlyRent).toLocaleString()}
-                          </TableCell>
-                          <TableCell>
-                            <Badge 
-                              variant={getStatusBadgeVariant(guest.status)}
-                              data-testid={`badge-guest-status-${guest.id}`}
-                            >
-                              {guest.status.replace('_', ' ')}
-                            </Badge>
-                          </TableCell>
-                          <TableCell>
-                            <Button variant="outline" size="sm" data-testid={`button-view-guest-${guest.id}`}>
-                              View Profile
-                            </Button>
-                          </TableCell>
-                        </TableRow>
-                      ))}
+                            </TableCell>
+                            <TableCell className="text-sm" data-testid={`text-checkin-date-${guest.id}`}>
+                              {new Date(guest.checkInDate).toLocaleDateString()}
+                            </TableCell>
+                            <TableCell className="font-medium" data-testid={`text-monthly-rent-${guest.id}`}>
+                              ₹{parseFloat(guest.monthlyRent).toLocaleString()}
+                            </TableCell>
+                            <TableCell>
+                              <Badge 
+                                variant={getStatusBadgeVariant(guest.status)}
+                                data-testid={`badge-guest-status-${guest.id}`}
+                              >
+                                {guest.status.replace('_', ' ')}
+                              </Badge>
+                            </TableCell>
+                            <TableCell>
+                              <Button variant="outline" size="sm" data-testid={`button-view-guest-${guest.id}`}>
+                                View Profile
+                              </Button>
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })}
                     </TableBody>
                   </Table>
                 </div>
