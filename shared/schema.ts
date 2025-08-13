@@ -228,10 +228,64 @@ export const meterReadings = pgTable("meter_readings", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+// Communication log for tracking messages
+export const communications = pgTable("communications", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  recipientType: varchar("recipient_type").notNull(), // 'customer', 'lead', 'staff'
+  recipientId: varchar("recipient_id").notNull(), // ID of booking, lead, or user
+  recipientPhone: varchar("recipient_phone").notNull(),
+  recipientName: varchar("recipient_name").notNull(),
+  messageType: varchar("message_type").notNull(), // 'booking_confirmation', 'payment_reminder', 'check_in_reminder', etc.
+  channel: varchar("channel").notNull(), // 'whatsapp', 'sms'
+  subject: varchar("subject"),
+  messageContent: text("message_content").notNull(),
+  templateUsed: varchar("template_used"), // Template identifier
+  status: varchar("status").notNull().default('pending'), // 'pending', 'sent', 'delivered', 'failed', 'read'
+  externalMessageId: varchar("external_message_id"), // Twilio SID or other provider ID
+  sentAt: timestamp("sent_at"),
+  deliveredAt: timestamp("delivered_at"),
+  readAt: timestamp("read_at"),
+  failureReason: text("failure_reason"),
+  retryCount: integer("retry_count").default(0),
+  scheduledFor: timestamp("scheduled_for"), // For scheduled messages
+  sentBy: varchar("sent_by").references(() => users.id),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Message templates for automated communications
+export const messageTemplates = pgTable("message_templates", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: varchar("name").notNull().unique(),
+  category: varchar("category").notNull(), // 'booking', 'payment', 'maintenance', 'marketing'
+  messageType: varchar("message_type").notNull(), // 'booking_confirmation', 'payment_reminder', etc.
+  subject: varchar("subject"),
+  templateContent: text("template_content").notNull(), // With placeholders like {{guestName}}
+  whatsappTemplate: text("whatsapp_template"), // WhatsApp approved template content
+  variables: text("variables"), // JSON array of variable names
+  isActive: boolean("is_active").notNull().default(true),
+  language: varchar("language").default('en'),
+  createdBy: varchar("created_by").references(() => users.id),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
 // Insert schemas for new tables
 export const insertMeterReadingSchema = createInsertSchema(meterReadings).omit({
   id: true,
   createdAt: true,
+});
+
+export const insertCommunicationSchema = createInsertSchema(communications).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertMessageTemplateSchema = createInsertSchema(messageTemplates).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
 });
 
 // Relations
