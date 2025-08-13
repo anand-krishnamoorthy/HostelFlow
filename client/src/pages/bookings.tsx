@@ -1,6 +1,9 @@
 import { useState, useEffect } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
+import { useQuery } from "@tanstack/react-query";
+import { Sidebar } from "@/components/layout/sidebar";
+import { Header } from "@/components/layout/header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -107,10 +110,20 @@ export default function Bookings() {
           title="Bookings & Check-ins"
           subtitle="Manage guest bookings, check-ins, and check-outs"
           action={
-            <Button onClick={() => setShowCheckInModal(true)} data-testid="button-new-checkin">
-              <Plus className="mr-2 h-4 w-4" />
-              New Check-in
-            </Button>
+            <div className="flex gap-2">
+              <Button 
+                variant="outline" 
+                onClick={() => setShowImportModal(true)} 
+                data-testid="button-import-guests"
+              >
+                <Upload className="mr-2 h-4 w-4" />
+                Import Guests
+              </Button>
+              <Button onClick={() => setShowCheckInModal(true)} data-testid="button-new-checkin">
+                <Plus className="mr-2 h-4 w-4" />
+                New Check-in
+              </Button>
+            </div>
           }
         />
 
@@ -316,6 +329,7 @@ export default function Bookings() {
       </main>
 
       <CheckInModal open={showCheckInModal} onOpenChange={setShowCheckInModal} />
+      <GuestImportModal open={showImportModal} onOpenChange={setShowImportModal} />
     </div>
   );
 }

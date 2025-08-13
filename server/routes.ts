@@ -455,6 +455,136 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Object storage routes for file uploads
+  app.post("/api/objects/upload", isAuthenticated, async (req, res) => {
+    try {
+      const { ObjectStorageService } = await import("./objectStorage");
+      const objectStorageService = new ObjectStorageService();
+      const uploadURL = await objectStorageService.getObjectEntityUploadURL();
+      res.json({ uploadURL });
+    } catch (error) {
+      console.error("Error getting upload URL:", error);
+      res.status(500).json({ error: "Failed to get upload URL" });
+    }
+  });
+
+  // Guest import endpoint
+  app.post("/api/guests/import", isAuthenticated, async (req, res) => {
+    try {
+      const { fileUrl } = req.body;
+      if (!fileUrl) {
+        return res.status(400).json({ error: "File URL is required" });
+      }
+
+      // Download and parse the Excel file
+      const response = await fetch(fileUrl);
+      if (!response.ok) {
+        throw new Error("Failed to download file");
+      }
+
+      const buffer = await response.arrayBuffer();
+      const csvText = Buffer.from(buffer).toString('utf-8');
+      const lines = csvText.split('\n').filter(line => line.trim());
+      
+      if (lines.length <= 1) {
+        return res.status(400).json({ error: "No data found in file" });
+      }
+
+      const headers = lines[0].split(',').map(h => h.trim().replace(/"/g, ''));
+      const dataRows = lines.slice(1);
+
+      let successful = 0;
+      let failed = 0;
+      const errors: string[] = [];
+
+      for (let i = 0; i < dataRows.length; i++) {
+        try {
+          const values = dataRows[i].split(',').map(v => v.trim().replace(/"/g, ''));
+          
+          if (values.length < headers.length) {
+            errors.push(`Row ${i + 2}: Insufficient data columns`);
+            failed++;
+            continue;
+          }
+
+          // Map CSV columns to booking data
+          const bookingData = {
+            guestName: values[0] || '',
+            guestPhone: values[1] || '',
+            guestEmail: values[2] || '',
+            guestAddress: values[3] || '',
+            permanentAddress: values[4] || '',
+            emergencyContactName: values[5] || '',
+            emergencyContactPhone: values[6] || '',
+            idProofType: values[7] || '',
+            idProofNumber: values[8] || '',
+            checkInDate: values[11] || '',
+            monthlyRent: values[12] || '0',
+            securityDeposit: values[13] || '0',
+            advanceAmount: values[14] || '0'
+          };
+
+          // Validate required fields
+          if (!bookingData.guestName || !bookingData.guestPhone || !bookingData.checkInDate) {
+            errors.push(`Row ${i + 2}: Missing required fields (name, phone, or check-in date)`);
+            failed++;
+            continue;
+          }
+
+          // Find property and room by name/number
+          const properties = await storage.getProperties();
+          const propertyName = values[9] || '';
+          const roomNumber = values[10] || '';
+          
+          const property = properties.find((p: any) => 
+            p.name.toLowerCase() === propertyName.toLowerCase()
+          );
+          
+          if (!property) {
+            errors.push(`Row ${i + 2}: Property "${propertyName}" not found`);
+            failed++;
+            continue;
+          }
+
+          const rooms = await storage.getRooms();
+          const room = rooms.find((r: any) => 
+            r.propertyId === property.id && r.roomNumber === roomNumber
+          );
+
+          if (!room) {
+            errors.push(`Row ${i + 2}: Room "${roomNumber}" not found in property "${propertyName}"`);
+            failed++;
+            continue;
+          }
+
+          // Create booking
+          await storage.createBooking({
+            ...bookingData,
+            propertyId: property.id,
+            roomId: room.id,
+            status: 'active'
+          });
+
+          successful++;
+        } catch (error) {
+          errors.push(`Row ${i + 2}: ${error instanceof Error ? error.message : 'Unknown error'}`);
+          failed++;
+        }
+      }
+
+      res.json({
+        total: dataRows.length,
+        successful,
+        failed,
+        errors: errors.slice(0, 10) // Limit to first 10 errors
+      });
+
+    } catch (error) {
+      console.error("Error importing guests:", error);
+      res.status(500).json({ error: "Failed to import guests" });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }
