@@ -267,6 +267,46 @@ export class DatabaseStorage implements IStorage {
     return await db.select().from(bookings).orderBy(desc(bookings.createdAt));
   }
 
+  async getBookingsWithDetails(): Promise<any[]> {
+    return await db
+      .select({
+        id: bookings.id,
+        guestName: bookings.guestName,
+        guestPhone: bookings.guestPhone,
+        guestEmail: bookings.guestEmail,
+        guestAddress: bookings.guestAddress,
+        permanentAddress: bookings.permanentAddress,
+        emergencyContactName: bookings.emergencyContactName,
+        emergencyContactPhone: bookings.emergencyContactPhone,
+        idProofType: bookings.idProofType,
+        idProofNumber: bookings.idProofNumber,
+        checkInDate: bookings.checkInDate,
+        checkOutDate: bookings.checkOutDate,
+        monthlyRent: bookings.monthlyRent,
+        securityDeposit: bookings.securityDeposit,
+        advanceAmount: bookings.advanceAmount,
+        status: bookings.status,
+        propertyId: bookings.propertyId,
+        roomId: bookings.roomId,
+        bedId: bookings.bedId,
+        createdAt: bookings.createdAt,
+        updatedAt: bookings.updatedAt,
+        // Property details
+        propertyName: properties.propertyName,
+        propertyLocation: properties.location,
+        // Room details
+        roomNumber: rooms.roomNumber,
+        roomType: rooms.roomType,
+        // Bed details
+        bedNumber: beds.bedNumber,
+      })
+      .from(bookings)
+      .leftJoin(properties, eq(bookings.propertyId, properties.id))
+      .leftJoin(rooms, eq(bookings.roomId, rooms.id))
+      .leftJoin(beds, eq(bookings.bedId, beds.id))
+      .orderBy(desc(bookings.createdAt));
+  }
+
   async getBooking(id: string): Promise<Booking | undefined> {
     const [booking] = await db.select().from(bookings).where(eq(bookings.id, id));
     return booking;

@@ -17,6 +17,7 @@ export default function Guests() {
   const { isAuthenticated, isLoading } = useAuth();
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [propertyFilter, setPropertyFilter] = useState("all");
 
   // Redirect to login if not authenticated
   useEffect(() => {
@@ -38,13 +39,19 @@ export default function Guests() {
     enabled: isAuthenticated,
   });
 
-  // Filter guests based on search and status
+  const { data: properties = [] } = useQuery<any[]>({
+    queryKey: ['/api/properties'],
+    enabled: isAuthenticated,
+  });
+
+  // Filter guests based on search, status, and property
   const filteredGuests = bookings.filter((booking: any) => {
     const matchesSearch = booking.guestName.toLowerCase().includes(searchTerm.toLowerCase()) ||
                          booking.guestPhone.includes(searchTerm) ||
                          booking.guestEmail?.toLowerCase().includes(searchTerm.toLowerCase());
     const matchesStatus = statusFilter === "all" || booking.status === statusFilter;
-    return matchesSearch && matchesStatus;
+    const matchesProperty = propertyFilter === "all" || booking.propertyId === propertyFilter;
+    return matchesSearch && matchesStatus && matchesProperty;
   });
 
   // Guest stats
@@ -173,6 +180,19 @@ export default function Guests() {
                     />
                   </div>
                 </div>
+                <Select value={propertyFilter} onValueChange={setPropertyFilter}>
+                  <SelectTrigger className="w-full md:w-48" data-testid="select-property-filter">
+                    <SelectValue placeholder="Filter by property" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Properties</SelectItem>
+                    {properties.map((property: any) => (
+                      <SelectItem key={property.id} value={property.id}>
+                        {property.propertyName}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
                 <Select value={statusFilter} onValueChange={setStatusFilter}>
                   <SelectTrigger className="w-full md:w-48" data-testid="select-status-filter">
                     <SelectValue placeholder="Filter by status" />
@@ -233,7 +253,7 @@ export default function Guests() {
                       <TableRow>
                         <TableHead>Guest Name</TableHead>
                         <TableHead>Contact Information</TableHead>
-                        <TableHead>Room Details</TableHead>
+                        <TableHead>Property & Room Details</TableHead>
                         <TableHead>Check-in Date</TableHead>
                         <TableHead>Monthly Rent</TableHead>
                         <TableHead>Status</TableHead>
@@ -270,9 +290,14 @@ export default function Guests() {
                             </div>
                           </TableCell>
                           <TableCell data-testid={`text-room-details-${guest.id}`}>
-                            <div className="flex items-center gap-1">
-                              <MapPin className="h-3 w-3 text-slate-400" />
-                              <span className="text-sm">Room {guest.roomId}</span>
+                            <div className="space-y-1">
+                              <div className="flex items-center gap-1">
+                                <MapPin className="h-3 w-3 text-slate-400" />
+                                <span className="text-sm font-medium">{guest.propertyName}</span>
+                              </div>
+                              <div className="text-xs text-slate-600">
+                                Room {guest.roomNumber} - Bed {guest.bedNumber}
+                              </div>
                             </div>
                           </TableCell>
                           <TableCell className="text-sm" data-testid={`text-checkin-date-${guest.id}`}>
