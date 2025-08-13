@@ -5,6 +5,7 @@ import { setupAuth, isAuthenticated } from "./replitAuth";
 import { 
   insertPropertySchema,
   insertRoomSchema,
+  insertBedSchema,
   insertLeadSchema,
   insertBookingSchema,
   insertPaymentSchema,
@@ -12,7 +13,8 @@ import {
   insertMeterReadingSchema,
   beds,
   bookings,
-  rooms
+  rooms,
+  properties
 } from "@shared/schema";
 import { eq, desc, and, sql, count } from 'drizzle-orm';
 import { db } from './db';
@@ -197,7 +199,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Note: Bed initialization endpoints removed - beds are now automatically created when rooms are created
+  // Note: Beds are automatically created when rooms are created - no separate initialization needed
 
   // Lead routes
   app.get('/api/leads', isAuthenticated, async (req, res) => {
