@@ -21,6 +21,7 @@ export function CheckInModal({ open, onOpenChange }: CheckInModalProps) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [selectedPropertyId, setSelectedPropertyId] = useState<string>("");
+  const [selectedRoomId, setSelectedRoomId] = useState<string>("");
 
   const { data: properties = [] } = useQuery<any[]>({
     queryKey: ['/api/properties'],
@@ -30,6 +31,11 @@ export function CheckInModal({ open, onOpenChange }: CheckInModalProps) {
   const { data: availableRooms = [] } = useQuery<any[]>({
     queryKey: ['/api/rooms/available', selectedPropertyId],
     enabled: !!selectedPropertyId,
+  });
+
+  const { data: availableBeds = [] } = useQuery<any[]>({
+    queryKey: ['/api/beds/available', selectedRoomId],
+    enabled: !!selectedRoomId,
   });
 
   const form = useForm<InsertBooking>({
@@ -50,6 +56,7 @@ export function CheckInModal({ open, onOpenChange }: CheckInModalProps) {
       advanceAmount: "0",
       propertyId: "",
       roomId: "",
+      bedId: "",
     },
   });
 
@@ -101,12 +108,18 @@ export function CheckInModal({ open, onOpenChange }: CheckInModalProps) {
   };
 
   const handleRoomChange = (roomId: string) => {
+    setSelectedRoomId(roomId);
     form.setValue("roomId", roomId);
+    form.setValue("bedId", ""); // Reset bed selection
     const selectedRoom = availableRooms.find((room: any) => room.id === roomId);
     if (selectedRoom) {
       form.setValue("monthlyRent", selectedRoom.monthlyRent);
       form.setValue("securityDeposit", selectedRoom.securityDeposit);
     }
+  };
+
+  const handleBedChange = (bedId: string) => {
+    form.setValue("bedId", bedId);
   };
 
   const monthlyRent = parseFloat(form.watch("monthlyRent") || "0");
@@ -176,7 +189,7 @@ export function CheckInModal({ open, onOpenChange }: CheckInModalProps) {
               />
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <FormField
                 control={form.control}
                 name="propertyId"
@@ -217,6 +230,30 @@ export function CheckInModal({ open, onOpenChange }: CheckInModalProps) {
                         {availableRooms.map((room: any) => (
                           <SelectItem key={room.id} value={room.id}>
                             Room {room.roomNumber} ({room.totalBeds - room.occupiedBeds} beds available)
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="bedId"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Bed</FormLabel>
+                    <Select onValueChange={handleBedChange} value={field.value} disabled={!selectedRoomId}>
+                      <FormControl>
+                        <SelectTrigger data-testid="select-bed">
+                          <SelectValue placeholder="Select Bed" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {availableBeds.map((bed: any) => (
+                          <SelectItem key={bed.id} value={bed.id}>
+                            Bed {bed.bedNumber}
                           </SelectItem>
                         ))}
                       </SelectContent>

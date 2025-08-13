@@ -144,6 +144,74 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Bed routes
+  app.get('/api/beds', isAuthenticated, async (req, res) => {
+    try {
+      const roomId = req.query.roomId as string;
+      const beds = await storage.getBeds(roomId);
+      res.json(beds);
+    } catch (error) {
+      console.error("Error fetching beds:", error);
+      res.status(500).json({ message: "Failed to fetch beds" });
+    }
+  });
+
+  app.get('/api/beds/available/:roomId', isAuthenticated, async (req, res) => {
+    try {
+      const { roomId } = req.params;
+      const beds = await storage.getAvailableBeds(roomId);
+      res.json(beds);
+    } catch (error) {
+      console.error("Error fetching available beds:", error);
+      res.status(500).json({ message: "Failed to fetch available beds" });
+    }
+  });
+
+  app.post('/api/beds/initialize/:roomId', isAuthenticated, async (req, res) => {
+    try {
+      const { roomId } = req.params;
+      const room = await storage.getRoom(roomId);
+      if (!room) {
+        return res.status(404).json({ message: "Room not found" });
+      }
+      
+      // Check if beds already exist for this room
+      const existingBeds = await storage.getBeds(roomId);
+      if (existingBeds.length > 0) {
+        return res.json(existingBeds);
+      }
+      
+      const beds = await storage.initializeBedsForRoom(roomId, room.totalBeds);
+      res.json(beds);
+    } catch (error) {
+      console.error("Error initializing beds:", error);
+      res.status(500).json({ message: "Failed to initialize beds" });
+    }
+  });
+
+  // Initialize beds for all existing rooms
+  app.post('/api/beds/initialize-all', isAuthenticated, async (req, res) => {
+    try {
+      const rooms = await storage.getRooms();
+      const results = [];
+      
+      for (const room of rooms) {
+        const existingBeds = await storage.getBeds(room.id);
+        if (existingBeds.length === 0) {
+          const beds = await storage.initializeBedsForRoom(room.id, room.totalBeds);
+          results.push({ roomId: room.id, roomNumber: room.roomNumber, bedsCreated: beds.length });
+        } else {
+          results.push({ roomId: room.id, roomNumber: room.roomNumber, bedsCreated: 0, message: 'Beds already exist' });
+        }
+      }
+      
+      res.json({ message: "Bed initialization completed", results });
+    } catch (error) {
+      console.error("Error initializing all beds:", error);
+      res.status(500).json({ message: "Failed to initialize beds for all rooms" });
+    }
+  });
+
   // Lead routes
   app.get('/api/leads', isAuthenticated, async (req, res) => {
     try {
@@ -212,16 +280,32 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post('/api/bookings', isAuthenticated, async (req, res) => {
     try {
       const data = insertBookingSchema.parse(req.body);
-      const booking = await storage.createBooking(data);
       
-      // Update room occupancy
-      const room = await storage.getRoom(data.roomId);
-      if (room) {
-        await storage.updateRoom(data.roomId, {
-          occupiedBeds: room.occupiedBeds + 1
-        });
+      // Ensure bed is available before booking
+      if (data.bedId) {
+        const bed = await storage.getBed(data.bedId);
+        if (!bed) {
+          return res.status(400).json({ message: "Bed not found" });
+        }
+        if (bed.isOccupied) {
+          return res.status(400).json({ message: "Bed is already occupied" });
+        }
+        
+        // Mark bed as occupied
+        await storage.updateBed(data.bedId, { isOccupied: true });
+        
+        // Update room occupancy count
+        const room = await storage.getRoom(data.roomId);
+        if (room) {
+          await storage.updateRoom(data.roomId, {
+            occupiedBeds: room.occupiedBeds + 1
+          });
+        }
+      } else {
+        return res.status(400).json({ message: "Bed ID is required for booking" });
       }
       
+      const booking = await storage.createBooking(data);
       res.status(201).json(booking);
     } catch (error) {
       console.error("Error creating booking:", error);

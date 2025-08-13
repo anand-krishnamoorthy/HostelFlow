@@ -11,6 +11,7 @@ import {
   decimal,
   boolean,
   date,
+  unique,
 } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
@@ -68,6 +69,19 @@ export const rooms = pgTable("rooms", {
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
+// Beds table for individual bed management
+export const beds = pgTable("beds", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  roomId: varchar("room_id").references(() => rooms.id).notNull(),
+  bedNumber: varchar("bed_number", { length: 10 }).notNull(), // e.g., "A1", "B2", etc.
+  isOccupied: boolean("is_occupied").default(false),
+  isActive: boolean("is_active").default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => ({
+  uniqueRoomBed: unique().on(table.roomId, table.bedNumber),
+}));
+
 // Leads table
 export const leads = pgTable("leads", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -90,6 +104,7 @@ export const bookings = pgTable("bookings", {
   leadId: varchar("lead_id").references(() => leads.id),
   propertyId: varchar("property_id").references(() => properties.id).notNull(),
   roomId: varchar("room_id").references(() => rooms.id).notNull(),
+  bedId: varchar("bed_id").references(() => beds.id),
   guestName: varchar("guest_name", { length: 255 }).notNull(),
   guestPhone: varchar("guest_phone", { length: 20 }).notNull(),
   guestEmail: varchar("guest_email", { length: 255 }),
@@ -226,6 +241,15 @@ export const roomsRelations = relations(rooms, ({ one, many }) => ({
     fields: [rooms.propertyId],
     references: [properties.id],
   }),
+  beds: many(beds),
+  bookings: many(bookings),
+}));
+
+export const bedsRelations = relations(beds, ({ one, many }) => ({
+  room: one(rooms, {
+    fields: [beds.roomId],
+    references: [rooms.id],
+  }),
   bookings: many(bookings),
 }));
 
@@ -252,6 +276,10 @@ export const bookingsRelations = relations(bookings, ({ one, many }) => ({
   room: one(rooms, {
     fields: [bookings.roomId],
     references: [rooms.id],
+  }),
+  bed: one(beds, {
+    fields: [bookings.bedId],
+    references: [beds.id],
   }),
   payments: many(payments),
   complaints: many(complaints),
@@ -326,6 +354,12 @@ export const insertRoomSchema = createInsertSchema(rooms).omit({
   updatedAt: true,
 });
 
+export const insertBedSchema = createInsertSchema(beds).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
 export const insertLeadSchema = createInsertSchema(leads).omit({
   id: true,
   createdAt: true,
@@ -374,6 +408,8 @@ export type MeterReading = typeof meterReadings.$inferSelect;
 export type InsertMeterReading = typeof meterReadings.$inferInsert;
 export type Room = typeof rooms.$inferSelect;
 export type InsertRoom = z.infer<typeof insertRoomSchema>;
+export type Bed = typeof beds.$inferSelect;
+export type InsertBed = z.infer<typeof insertBedSchema>;
 export type Lead = typeof leads.$inferSelect;
 export type InsertLead = z.infer<typeof insertLeadSchema>;
 export type Booking = typeof bookings.$inferSelect;

@@ -2,6 +2,7 @@ import {
   users,
   properties,
   rooms,
+  beds,
   leads,
   bookings,
   payments,
@@ -16,6 +17,8 @@ import {
   type InsertProperty,
   type Room,
   type InsertRoom,
+  type Bed,
+  type InsertBed,
   type Lead,
   type InsertLead,
   type Booking,
@@ -54,6 +57,14 @@ export interface IStorage {
   createRoom(room: InsertRoom): Promise<Room>;
   updateRoom(id: string, room: Partial<InsertRoom>): Promise<Room>;
   getAvailableRooms(propertyId: string): Promise<Room[]>;
+
+  // Bed operations
+  getBeds(roomId?: string): Promise<Bed[]>;
+  getBed(id: string): Promise<Bed | undefined>;
+  createBed(bed: InsertBed): Promise<Bed>;
+  updateBed(id: string, bed: Partial<InsertBed>): Promise<Bed>;
+  getAvailableBeds(roomId: string): Promise<Bed[]>;
+  initializeBedsForRoom(roomId: string, totalBeds: number): Promise<Bed[]>;
   
   // Lead operations
   getLeads(): Promise<Lead[]>;
@@ -179,6 +190,58 @@ export class DatabaseStorage implements IStorage {
           sql`${rooms.occupiedBeds} < ${rooms.totalBeds}`
         )
       );
+  }
+
+  // Bed operations
+  async getBeds(roomId?: string): Promise<Bed[]> {
+    if (roomId) {
+      return await db.select().from(beds).where(eq(beds.roomId, roomId));
+    }
+    return await db.select().from(beds);
+  }
+
+  async getBed(id: string): Promise<Bed | undefined> {
+    const [bed] = await db.select().from(beds).where(eq(beds.id, id));
+    return bed;
+  }
+
+  async createBed(bed: InsertBed): Promise<Bed> {
+    const [newBed] = await db.insert(beds).values(bed).returning();
+    return newBed;
+  }
+
+  async updateBed(id: string, bed: Partial<InsertBed>): Promise<Bed> {
+    const [updatedBed] = await db
+      .update(beds)
+      .set({ ...bed, updatedAt: new Date() })
+      .where(eq(beds.id, id))
+      .returning();
+    return updatedBed;
+  }
+
+  async getAvailableBeds(roomId: string): Promise<Bed[]> {
+    return await db
+      .select()
+      .from(beds)
+      .where(and(
+        eq(beds.roomId, roomId),
+        eq(beds.isOccupied, false),
+        eq(beds.isActive, true)
+      ));
+  }
+
+  async initializeBedsForRoom(roomId: string, totalBeds: number): Promise<Bed[]> {
+    const bedData: InsertBed[] = [];
+    for (let i = 1; i <= totalBeds; i++) {
+      bedData.push({
+        roomId: roomId,
+        bedNumber: `B${i}`,
+        isOccupied: false,
+        isActive: true,
+      });
+    }
+    
+    return await db.insert(beds).values(bedData).returning();
   }
   
   // Lead operations

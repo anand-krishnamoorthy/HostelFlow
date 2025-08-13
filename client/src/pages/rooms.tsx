@@ -140,6 +140,27 @@ export default function RoomsPage() {
     },
   });
 
+  const initializeAllBedsMutation = useMutation({
+    mutationFn: async () => {
+      const response = await apiRequest('POST', '/api/beds/initialize-all', {});
+      return response;
+    },
+    onSuccess: (data: any) => {
+      const totalBedsCreated = data.results?.reduce((sum: number, result: any) => sum + result.bedsCreated, 0) || 0;
+      toast({
+        title: "Success",
+        description: `Bed initialization completed. Created ${totalBedsCreated} new beds.`,
+      });
+    },
+    onError: (error) => {
+      toast({
+        title: "Error",
+        description: "Failed to initialize beds",
+        variant: "destructive",
+      });
+    },
+  });
+
   const onSubmit = (data: FormData) => {
     createMutation.mutate(data);
   };
@@ -279,14 +300,24 @@ export default function RoomsPage() {
           </Select>
         </div>
 
-        <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-          <DialogTrigger asChild>
-            <Button data-testid="button-add-room">
-              <Plus className="h-4 w-4 mr-2" />
-              Add Room
-            </Button>
-          </DialogTrigger>
-          <DialogContent className="sm:max-w-[425px]">
+        <div className="flex gap-3">
+          <Button
+            onClick={() => initializeAllBedsMutation.mutate()}
+            disabled={initializeAllBedsMutation.isPending}
+            variant="outline"
+            data-testid="button-initialize-beds"
+          >
+            <Bed className="w-4 h-4 mr-2" />
+            {initializeAllBedsMutation.isPending ? 'Initializing...' : 'Initialize Beds'}
+          </Button>
+          <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+            <DialogTrigger asChild>
+              <Button data-testid="button-add-room">
+                <Plus className="h-4 w-4 mr-2" />
+                Add Room
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="sm:max-w-[425px]">
             <DialogHeader>
               <DialogTitle>Add New Room</DialogTitle>
             </DialogHeader>
@@ -475,7 +506,8 @@ export default function RoomsPage() {
               </form>
             </Form>
           </DialogContent>
-        </Dialog>
+          </Dialog>
+        </div>
       </div>
 
       {/* Rooms Table */}
