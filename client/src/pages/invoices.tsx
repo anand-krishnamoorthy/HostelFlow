@@ -125,11 +125,13 @@ export default function InvoicesPage() {
     }
   };
 
-  const formatCurrency = (amount: string) => {
+  const formatCurrency = (amount: string | number) => {
+    if (!amount) return '₹0.00';
+    const numAmount = typeof amount === 'string' ? parseFloat(amount) : amount;
     return new Intl.NumberFormat('en-IN', {
       style: 'currency',
       currency: 'INR'
-    }).format(parseFloat(amount));
+    }).format(isNaN(numAmount) ? 0 : numAmount);
   };
 
   const getCurrentMonth = () => {
@@ -201,7 +203,7 @@ export default function InvoicesPage() {
                   <SelectValue placeholder="Select property" />
                 </SelectTrigger>
                 <SelectContent>
-                  {properties.map((property: any) => (
+                  {(properties as any[]).map((property: any) => (
                     <SelectItem key={property.id} value={property.id}>
                       {property.name} - {property.city}
                     </SelectItem>
@@ -378,7 +380,7 @@ export default function InvoicesPage() {
                     <div className="text-sm text-slate-600">Total Customers</div>
                   </div>
                   <div>
-                    <div className="text-2xl font-bold text-green-600">{formatCurrency(previewData.grandTotal.toString())}</div>
+                    <div className="text-2xl font-bold text-green-600">{formatCurrency(previewData.grandTotal)}</div>
                     <div className="text-sm text-slate-600">Grand Total</div>
                   </div>
                   <div>
@@ -409,7 +411,7 @@ export default function InvoicesPage() {
                         </div>
                         <div className="text-right">
                           <div className="text-lg font-bold text-green-600">
-                            {formatCurrency(preview.totalAmount.toString())}
+                            {formatCurrency(preview.totalAmount)}
                           </div>
                           <div className="text-xs text-slate-500">
                             {preview.billingPeriod.proratedDays}/{preview.billingPeriod.totalDaysInMonth} days
@@ -428,7 +430,7 @@ export default function InvoicesPage() {
                               )}
                             </div>
                             <div className="text-right">
-                              <div className="font-semibold">{formatCurrency(item.amount.toString())}</div>
+                              <div className="font-semibold">{formatCurrency(item.amount)}</div>
                               <div className="text-xs text-slate-500">
                                 {item.quantity} × ₹{item.unitRate}
                               </div>
