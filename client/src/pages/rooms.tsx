@@ -34,8 +34,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { Plus, Bed, Users, DollarSign, Home } from 'lucide-react';
+import { Plus, Bed, Users, DollarSign, Home, Zap } from 'lucide-react';
 import { Checkbox } from '@/components/ui/checkbox';
+import { Switch } from '@/components/ui/switch';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -51,6 +52,8 @@ const formSchema = z.object({
   securityDeposit: z.number().min(0, "Security deposit must be positive"),
   propertyId: z.string().min(1, "Property is required"),
   amenities: z.array(z.string()).default([]),
+  electricityIncluded: z.boolean().default(false),
+  electricityRatePerUnit: z.number().min(0, "Rate must be positive").default(0),
 });
 
 const AVAILABLE_AMENITIES = [
@@ -87,6 +90,8 @@ export default function RoomsPage() {
       securityDeposit: 0,
       propertyId: '',
       amenities: [],
+      electricityIncluded: false,
+      electricityRatePerUnit: 0,
     },
   });
 
@@ -96,6 +101,7 @@ export default function RoomsPage() {
         ...data,
         monthlyRent: data.monthlyRent.toString(),
         securityDeposit: data.securityDeposit.toString(),
+        electricityRatePerUnit: data.electricityRatePerUnit.toString(),
         occupiedBeds: 0,
         isActive: true,
       };
@@ -486,6 +492,63 @@ export default function RoomsPage() {
                   )}
                 />
 
+                {/* Electricity Configuration */}
+                <div className="border rounded-lg p-4 space-y-4">
+                  <div className="flex items-center gap-2">
+                    <Zap className="h-4 w-4 text-orange-600" />
+                    <h3 className="font-medium text-sm">Electricity Configuration</h3>
+                  </div>
+                  
+                  <FormField
+                    control={form.control}
+                    name="electricityIncluded"
+                    render={({ field }) => (
+                      <FormItem className="flex items-center justify-between space-y-0">
+                        <div className="space-y-1">
+                          <FormLabel className="text-sm font-medium">Auto-calculate electricity charges</FormLabel>
+                          <p className="text-xs text-gray-600">
+                            Enable to automatically calculate electricity charges based on meter readings
+                          </p>
+                        </div>
+                        <FormControl>
+                          <Switch
+                            checked={field.value}
+                            onCheckedChange={field.onChange}
+                            data-testid="switch-electricity-included"
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={form.control}
+                    name="electricityRatePerUnit"
+                    render={({ field }) => (
+                      <FormItem className={`transition-opacity duration-200 ${!form.watch('electricityIncluded') ? 'opacity-50' : ''}`}>
+                        <FormLabel>Electricity Rate per Unit (₹/kWh)</FormLabel>
+                        <FormControl>
+                          <Input
+                            {...field}
+                            type="number"
+                            min="0"
+                            step="0.5"
+                            disabled={!form.watch('electricityIncluded')}
+                            onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
+                            data-testid="input-electricity-rate"
+                            placeholder="e.g., 8.5"
+                          />
+                        </FormControl>
+                        <p className="text-xs text-gray-600">
+                          Rate charged per kilowatt-hour (kWh) unit consumed
+                        </p>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+
                 <div className="flex justify-end space-x-2">
                   <Button
                     type="button"
@@ -525,7 +588,7 @@ export default function RoomsPage() {
                 <TableHead>Occupancy</TableHead>
                 <TableHead>Amenities</TableHead>
                 <TableHead>Monthly Rent</TableHead>
-                <TableHead>Security Deposit</TableHead>
+                <TableHead>Electricity</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead>Actions</TableHead>
               </TableRow>
@@ -560,7 +623,18 @@ export default function RoomsPage() {
                       </div>
                     </TableCell>
                     <TableCell>₹{room.monthlyRent}</TableCell>
-                    <TableCell>₹{room.securityDeposit}</TableCell>
+                    <TableCell>
+                      <div className="flex items-center gap-2">
+                        {room.electricityIncluded ? (
+                          <>
+                            <Zap className="h-4 w-4 text-green-600" />
+                            <span className="text-green-600 font-medium">₹{room.electricityRatePerUnit}/kWh</span>
+                          </>
+                        ) : (
+                          <span className="text-slate-400">Manual</span>
+                        )}
+                      </div>
+                    </TableCell>
                     <TableCell>
                       <Badge variant={room.isActive ? "default" : "secondary"}>
                         {room.isActive ? 'Active' : 'Inactive'}
@@ -582,7 +656,7 @@ export default function RoomsPage() {
               })}
               {filteredRooms.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={9} className="text-center py-8">
+                  <TableCell colSpan={8} className="text-center py-8">
                     <div className="text-muted-foreground">
                       {searchTerm || selectedProperty !== 'all'
                         ? 'No rooms found matching your filters.'
