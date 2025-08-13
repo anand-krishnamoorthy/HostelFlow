@@ -156,10 +156,14 @@ export const complaints = pgTable("complaints", {
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
-// Invoice system for monthly billing
+// Invoice system for individual customer billing
 export const invoices = pgTable("invoices", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   propertyId: varchar("property_id").references(() => properties.id).notNull(),
+  bookingId: varchar("booking_id").references(() => bookings.id).notNull(), // Each invoice belongs to a specific customer/booking
+  customerName: varchar("customer_name").notNull(),
+  customerPhone: varchar("customer_phone"),
+  customerEmail: varchar("customer_email"),
   invoiceNumber: varchar("invoice_number").notNull().unique(),
   invoiceMonth: varchar("invoice_month").notNull(), // YYYY-MM format
   totalAmount: decimal("total_amount", { precision: 12, scale: 2 }).notNull(),
