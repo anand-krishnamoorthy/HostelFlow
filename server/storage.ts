@@ -439,6 +439,17 @@ export class DatabaseStorage implements IStorage {
 
   // Generate individual customer invoices for a property/month
   async generateCustomerInvoices(propertyId: string, month: string): Promise<Invoice[]> {
+    // Check if invoices already exist for this property and month
+    const existingInvoices = await db.select().from(invoices)
+      .where(and(
+        eq(invoices.propertyId, propertyId), 
+        eq(invoices.invoiceMonth, month)
+      ));
+
+    if (existingInvoices.length > 0) {
+      throw new Error(`Invoices for ${month} already exist for this property. Found ${existingInvoices.length} existing invoices.`);
+    }
+
     // Get all active bookings for the property
     const activeBookings = await db.select().from(bookings)
       .where(and(eq(bookings.propertyId, propertyId), eq(bookings.status, 'active')));
@@ -496,13 +507,13 @@ export class DatabaseStorage implements IStorage {
     const monthlyRent = parseFloat(booking.monthlyRent.toString());
     const proratedRent = (monthlyRent * proratedDays) / totalDaysInMonth;
 
-    // Add rent item
+    // Add rent item with detailed calculation
     await this.createInvoiceItem({
       invoiceId: invoice.id,
       bookingId: booking.id,
       roomId: booking.roomId,
       itemType: 'rent',
-      description: `Rent for ${booking.guestName} (${proratedDays}/${totalDaysInMonth} days)`,
+      description: `Monthly Rent - ${booking.guestName}\nBilling Period: ${actualBillingStart.toISOString().split('T')[0]} to ${billingPeriodEnd.toISOString().split('T')[0]}\nCalculation: ₹${monthlyRent} × ${proratedDays} days ÷ ${totalDaysInMonth} total days = ₹${proratedRent.toFixed(2)}`,
       quantity: '1',
       unitRate: monthlyRent.toString(),
       amount: proratedRent.toFixed(2),
@@ -538,7 +549,7 @@ export class DatabaseStorage implements IStorage {
           bookingId: booking.id,
           roomId: booking.roomId,
           itemType: 'electricity',
-          description: `Base electricity charges for ${booking.guestName}${charge.hasAC ? ' (with AC)' : ''} (${proratedDays}/${totalDaysInMonth} days)`,
+          description: `Electricity Charges - ${booking.guestName}${charge.hasAC ? ' (with AC)' : ''}\nBase Electricity: ₹${charge.baseElectricityCharge || 0}${charge.hasAC ? `\nAC Charges: ₹${charge.acChargePerMonth || 0}` : ''}\nTotal Monthly: ₹${monthlyElectricityAmount}\nProrated Calculation: ₹${monthlyElectricityAmount} × ${proratedDays} days ÷ ${totalDaysInMonth} total days = ₹${proratedElectricity.toFixed(2)}`,
           quantity: '1',
           unitRate: monthlyElectricityAmount.toString(),
           amount: proratedElectricity.toFixed(2),
@@ -568,7 +579,7 @@ export class DatabaseStorage implements IStorage {
         roomId: booking.roomId,
         meterReadingId: reading.id,
         itemType: 'electricity',
-        description: `Meter consumption charges for ${booking.guestName} (${reading.unitsConsumed} units @ ₹${reading.ratePerUnit}/unit)`,
+        description: `Meter Consumption - ${booking.guestName}\nMeter Number: ${reading.meterNumber}\nUnits Consumed: ${reading.unitsConsumed} units\nRate per Unit: ₹${reading.ratePerUnit}\nCalculation: ${reading.unitsConsumed} units × ₹${reading.ratePerUnit}/unit = ₹${consumptionAmount.toFixed(2)}`,
         quantity: reading.unitsConsumed.toString(),
         unitRate: reading.ratePerUnit.toString(),
         amount: consumptionAmount.toFixed(2),
