@@ -75,6 +75,7 @@ export function LeadModal({ open, onOpenChange }: LeadModalProps) {
   });
 
   const onSubmit = (data: InsertLead) => {
+    console.log('Lead data being submitted:', data);
     createLeadMutation.mutate(data);
   };
 
@@ -221,7 +222,10 @@ export function LeadModal({ open, onOpenChange }: LeadModalProps) {
                       value={field.value ? new Date(field.value).toISOString().slice(0, 16) : ""}
                       onChange={(e) => {
                         const value = e.target.value;
-                        field.onChange(value ? new Date(value).toISOString() : null);
+                        console.log('Visit date input value:', value);
+                        const parsedDate = value ? new Date(value).toISOString() : null;
+                        console.log('Parsed date:', parsedDate);
+                        field.onChange(parsedDate);
                       }}
                       data-testid="input-visit-date"
                     />
