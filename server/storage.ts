@@ -547,7 +547,13 @@ export class DatabaseStorage implements IStorage {
       isProcessed: r.isProcessed
     })));
 
+    // Process electricity charges - shared among room occupants
+    const processedMeterReadings = new Set<string>();
+    
     for (const reading of meterReadingResults) {
+      // Skip if already processed for this invoice generation batch
+      if (processedMeterReadings.has(reading.id)) continue;
+      
       let effectiveRate = parseFloat(reading.ratePerUnit.toString());
       
       // Use room's electricity rate if configured and room has electricity included
@@ -559,33 +565,47 @@ export class DatabaseStorage implements IStorage {
       }
       
       const unitsConsumed = parseFloat(reading.unitsConsumed.toString());
-      const consumptionAmount = unitsConsumed * effectiveRate;
+      const totalElectricityAmount = unitsConsumed * effectiveRate;
       
-      console.log(`[DEBUG] Creating electricity invoice item:`);
-      console.log(`[DEBUG] Units: ${unitsConsumed}, Rate: ₹${effectiveRate}, Amount: ₹${consumptionAmount}`);
+      // Get all active bookings for this room to share electricity costs
+      const roomBookings = await db.select().from(bookings)
+        .where(and(
+          eq(bookings.roomId, reading.roomId),
+          eq(bookings.status, 'active')
+        ));
       
+      const numberOfOccupants = roomBookings.length;
+      const sharedElectricityAmount = totalElectricityAmount / numberOfOccupants;
+      
+      console.log(`[DEBUG] Electricity sharing for room ${reading.roomId}:`);
+      console.log(`[DEBUG] Total amount: ₹${totalElectricityAmount}, Occupants: ${numberOfOccupants}, Per person: ₹${sharedElectricityAmount.toFixed(2)}`);
+      
+      // Only add electricity charge for the current booking being processed
       const electricityItem = await this.createInvoiceItem({
         invoiceId: invoice.id,
         bookingId: booking.id,
         roomId: booking.roomId,
         meterReadingId: reading.id,
         itemType: 'electricity',
-        description: `Electricity Consumption - ${booking.guestName}\nMeter Number: ${reading.meterNumber}\nUnits Consumed: ${reading.unitsConsumed} units\nRate per Unit: ₹${effectiveRate}\nCalculation: ${reading.unitsConsumed} units × ₹${effectiveRate}/unit = ₹${consumptionAmount.toFixed(2)}`,
-        quantity: reading.unitsConsumed.toString(),
+        description: `Electricity Consumption - ${booking.guestName}\nMeter Number: ${reading.meterNumber}\nTotal Units Consumed: ${reading.unitsConsumed} units\nRate per Unit: ₹${effectiveRate}\nTotal Room Consumption: ₹${totalElectricityAmount.toFixed(2)}\nNumber of Occupants: ${numberOfOccupants}\nShared Amount: ₹${totalElectricityAmount.toFixed(2)} ÷ ${numberOfOccupants} occupants = ₹${sharedElectricityAmount.toFixed(2)}`,
+        quantity: (unitsConsumed / numberOfOccupants).toString(),
         unitRate: effectiveRate.toString(),
-        amount: consumptionAmount.toFixed(2),
-        notes: `Meter: ${reading.meterNumber}, Reading Period: ${reading.readingPeriod}`,
+        amount: sharedElectricityAmount.toFixed(2),
+        notes: `Meter: ${reading.meterNumber}, Reading Period: ${reading.readingPeriod}, Shared among ${numberOfOccupants} occupants`,
       });
       
-      console.log(`[DEBUG] Created electricity item:`, electricityItem);
-      totalAmount += consumptionAmount;
-
-      // Mark meter reading as processed
+      console.log(`[DEBUG] Created shared electricity item:`, electricityItem);
+      totalAmount += sharedElectricityAmount;
+      processedMeterReadings.add(reading.id);
+      
+      console.log(`[DEBUG] Updated total amount: ₹${totalAmount}`);
+    }
+    
+    // Mark meter readings as processed only after all invoices in the batch are created
+    for (const reading of meterReadingResults) {
       await db.update(meterReadings)
         .set({ isProcessed: true })
         .where(eq(meterReadings.id, reading.id));
-      
-      console.log(`[DEBUG] Updated total amount: ₹${totalAmount}`);
     }
 
     // Update invoice total
@@ -651,36 +671,48 @@ export class DatabaseStorage implements IStorage {
       totalDaysInMonth
     });
 
-    // Check for electricity charges
-    const electricityCharge = await db.select().from(electricityCharges)
+    // Check for meter-based electricity charges
+    const roomData = await db.select().from(rooms).where(eq(rooms.id, booking.roomId));
+    const meterReadingResults = await db.select().from(meterReadings)
       .where(and(
-        eq(electricityCharges.roomId, booking.roomId),
-        eq(electricityCharges.bookingId, booking.id),
-        eq(electricityCharges.isActive, true)
+        eq(meterReadings.roomId, booking.roomId),
+        eq(meterReadings.readingPeriod, month),
+        eq(meterReadings.isProcessed, false)
       ));
 
-    if (electricityCharge.length > 0) {
-      const charge = electricityCharge[0];
-      let monthlyElectricityAmount = parseFloat(charge.baseElectricityCharge?.toString() || '0');
+    for (const reading of meterReadingResults) {
+      let effectiveRate = parseFloat(reading.ratePerUnit.toString());
       
-      if (charge.hasAC) {
-        monthlyElectricityAmount += parseFloat(charge.acChargePerMonth?.toString() || '0');
+      // Use room's electricity rate if configured
+      if (roomData[0] && roomData[0].electricityIncluded && roomData[0].electricityRatePerUnit) {
+        effectiveRate = parseFloat(roomData[0].electricityRatePerUnit.toString());
       }
-
-      if (monthlyElectricityAmount > 0) {
-        const proratedElectricity = (monthlyElectricityAmount * proratedDays) / totalDaysInMonth;
-        
-        items.push({
-          itemType: 'electricity',
-          description: `Base electricity charges for ${booking.guestName}${charge.hasAC ? ' (with AC)' : ''} (${proratedDays}/${totalDaysInMonth} days)`,
-          quantity: 1,
-          unitRate: monthlyElectricityAmount,
-          amount: proratedElectricity,
-          proratedDays,
-          totalDaysInMonth
-        });
-        totalAmount += proratedElectricity;
-      }
+      
+      const unitsConsumed = parseFloat(reading.unitsConsumed.toString());
+      const totalElectricityAmount = unitsConsumed * effectiveRate;
+      
+      // Get all active bookings for this room to calculate shared costs
+      const roomBookings = await db.select().from(bookings)
+        .where(and(
+          eq(bookings.roomId, reading.roomId),
+          eq(bookings.status, 'active')
+        ));
+      
+      const numberOfOccupants = roomBookings.length;
+      const sharedElectricityAmount = totalElectricityAmount / numberOfOccupants;
+      
+      items.push({
+        itemType: 'electricity',
+        description: `Electricity consumption for ${booking.guestName} (shared among ${numberOfOccupants} occupants)\nMeter: ${reading.meterNumber}, Units: ${reading.unitsConsumed}, Rate: ₹${effectiveRate}`,
+        quantity: unitsConsumed / numberOfOccupants,
+        unitRate: effectiveRate,
+        amount: sharedElectricityAmount,
+        meterNumber: reading.meterNumber,
+        totalUnits: unitsConsumed,
+        totalElectricity: totalElectricityAmount,
+        numberOfOccupants
+      });
+      totalAmount += sharedElectricityAmount;
     }
 
     // Check for meter reading charges
