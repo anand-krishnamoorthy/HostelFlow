@@ -222,9 +222,21 @@ export default function InvoicesPage() {
 
   const previewInvoiceMutation = useMutation({
     mutationFn: async (data: { propertyId: string; month: string }) => {
-      return await apiRequest('POST', '/api/invoices/preview', data);
+      console.log("Preview mutation called with:", data);
+      const response = await apiRequest('POST', '/api/invoices/preview', data);
+      const jsonData = await response.json();
+      console.log("Preview API response:", jsonData);
+      return jsonData;
     },
     onSuccess: (data) => {
+      console.log("Preview mutation success with data:", data);
+      console.log("Preview data structure:", {
+        property: data?.property,
+        totalCustomers: data?.totalCustomers,
+        grandTotal: data?.grandTotal,
+        previewsLength: data?.previews?.length,
+        firstPreview: data?.previews?.[0]
+      });
       setPreviewData(data);
       setShowPreview(true);
     },
