@@ -276,6 +276,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.put('/api/leads/:id', isAuthenticated, async (req, res) => {
+    try {
+      const data = insertLeadSchema.partial().parse(req.body);
+      const lead = await storage.updateLead(req.params.id, data);
+      res.json(lead);
+    } catch (error) {
+      console.error("Error updating lead:", error);
+      res.status(400).json({ message: "Failed to update lead" });
+    }
+  });
+
   // Booking routes
   app.get('/api/bookings', isAuthenticated, async (req, res) => {
     try {

@@ -22,9 +22,15 @@ export function CheckInModal({ open, onOpenChange }: CheckInModalProps) {
   const queryClient = useQueryClient();
   const [selectedPropertyId, setSelectedPropertyId] = useState<string>("");
   const [selectedRoomId, setSelectedRoomId] = useState<string>("");
+  const [selectedLeadId, setSelectedLeadId] = useState<string>("");
 
   const { data: properties = [] } = useQuery<any[]>({
     queryKey: ['/api/properties'],
+    enabled: open,
+  });
+
+  const { data: leads = [] } = useQuery<any[]>({
+    queryKey: ['/api/leads'],
     enabled: open,
   });
 
@@ -41,6 +47,7 @@ export function CheckInModal({ open, onOpenChange }: CheckInModalProps) {
   const form = useForm<InsertBooking>({
     resolver: zodResolver(insertBookingSchema),
     defaultValues: {
+      leadId: "",
       guestName: "",
       guestPhone: "",
       guestEmail: "",
@@ -62,18 +69,30 @@ export function CheckInModal({ open, onOpenChange }: CheckInModalProps) {
 
   const createBookingMutation = useMutation({
     mutationFn: async (data: InsertBooking) => {
-      await apiRequest("POST", "/api/bookings", data);
+      const response = await apiRequest("POST", "/api/bookings", data);
+      
+      // If this booking is linked to a lead, update the lead status to "converted"
+      if (data.leadId) {
+        await apiRequest("PUT", `/api/leads/${data.leadId}`, {
+          status: "converted"
+        });
+      }
+      
+      return response;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/bookings'] });
       queryClient.invalidateQueries({ queryKey: ['/api/dashboard/stats'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/leads'] });
       toast({
         title: "Success",
-        description: "Guest checked in successfully",
+        description: selectedLeadId ? "Lead converted and guest checked in successfully!" : "Guest checked in successfully",
       });
       onOpenChange(false);
       form.reset();
       setSelectedPropertyId("");
+      setSelectedRoomId("");
+      setSelectedLeadId("");
     },
     onError: (error: Error) => {
       console.error("Booking creation error:", error);
@@ -99,6 +118,36 @@ export function CheckInModal({ open, onOpenChange }: CheckInModalProps) {
   const onSubmit = (data: InsertBooking) => {
     console.log("Form submission data:", data);
     createBookingMutation.mutate(data);
+  };
+
+  const handleLeadChange = (leadId: string) => {
+    setSelectedLeadId(leadId);
+    form.setValue("leadId", leadId);
+    
+    if (leadId && leadId !== "manual") {
+      const selectedLead = leads.find((lead: any) => lead.id === leadId);
+      if (selectedLead) {
+        // Auto-populate guest information from lead
+        form.setValue("guestName", selectedLead.name || "");
+        form.setValue("guestPhone", selectedLead.phone || "");
+        form.setValue("guestEmail", selectedLead.email || "");
+        
+        // Set property if lead has one
+        if (selectedLead.propertyId && selectedLead.propertyId !== "none") {
+          setSelectedPropertyId(selectedLead.propertyId);
+          form.setValue("propertyId", selectedLead.propertyId);
+          form.setValue("roomId", ""); // Reset room selection
+        }
+        
+        toast({
+          title: "Lead Selected",
+          description: `Information auto-filled from lead: ${selectedLead.name}`,
+        });
+      }
+    } else if (leadId === "manual") {
+      // Manual entry - clear lead-related fields
+      form.setValue("leadId", "");
+    }
   };
 
   const handlePropertyChange = (propertyId: string) => {
@@ -163,6 +212,40 @@ export function CheckInModal({ open, onOpenChange }: CheckInModalProps) {
         </DialogHeader>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+            {/* Lead Selection */}
+            <div className="border-b pb-4">
+              <h3 className="text-lg font-medium mb-3">Lead Conversion (Optional)</h3>
+              <div className="grid grid-cols-1 gap-4">
+                <FormField
+                  control={form.control}
+                  name="leadId"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Select from Existing Lead</FormLabel>
+                      <Select onValueChange={handleLeadChange} value={selectedLeadId}>
+                        <FormControl>
+                          <SelectTrigger data-testid="select-lead">
+                            <SelectValue placeholder="Choose existing lead or manual entry" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          <SelectItem value="manual">Manual Entry (No Lead)</SelectItem>
+                          {leads
+                            .filter((lead: any) => lead.status !== 'converted' && lead.status !== 'lost')
+                            .map((lead: any) => (
+                              <SelectItem key={lead.id} value={lead.id}>
+                                {lead.name} - {lead.phone} ({lead.status})
+                              </SelectItem>
+                            ))}
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+            </div>
+
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <FormField
                 control={form.control}
