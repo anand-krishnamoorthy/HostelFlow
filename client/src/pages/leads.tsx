@@ -56,7 +56,7 @@ export default function Leads() {
         guestName: leadData.name,
         guestPhone: leadData.phone,
         guestEmail: leadData.email || '',
-        propertyId: leadData.propertyId || '', 
+        propertyId: leadData.propertyId === 'none' ? '' : leadData.propertyId, 
         roomId: '', // Will be selected by user in booking form
         checkInDate: new Date().toISOString().split('T')[0], // Today
         monthlyRent: 0, // Will be set based on room selection

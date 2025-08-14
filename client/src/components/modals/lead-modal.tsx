@@ -34,7 +34,7 @@ export function LeadModal({ open, onOpenChange }: LeadModalProps) {
       email: "",
       source: "",
       status: "contact",
-      propertyId: "",
+      propertyId: "none",
       notes: "",
       visitDate: undefined,
     },
@@ -188,14 +188,14 @@ export function LeadModal({ open, onOpenChange }: LeadModalProps) {
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Interested Property (Optional)</FormLabel>
-                    <Select onValueChange={field.onChange} value={field.value}>
+                    <Select onValueChange={field.onChange} value={field.value ?? "none"}>
                       <FormControl>
                         <SelectTrigger data-testid="select-lead-property">
                           <SelectValue placeholder="Select property" />
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        <SelectItem value="">No specific property</SelectItem>
+                        <SelectItem value="none">No specific property</SelectItem>
                         {(properties as any[]).map((property: any) => (
                           <SelectItem key={property.id} value={property.id}>
                             {property.name}
