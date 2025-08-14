@@ -488,66 +488,73 @@ export default function InvoicesPage() {
                       </tr>
                     </thead>
                     <tbody>
-                      {previewData.previews?.map((preview: any, index: number) => {
-                        const rentItem = preview.items.find((item: any) => item.itemType === 'rent');
-                        const electricityItem = preview.items.find((item: any) => item.itemType === 'electricity');
-                        const rentAmount = rentItem ? parseFloat(rentItem.amount) : 0;
-                        const electricityAmount = electricityItem ? parseFloat(electricityItem.amount) : 0;
+                      {(!previewData.previews || previewData.previews.length === 0) ? (
+                        <tr>
+                          <td colSpan={8} className="border border-slate-200 p-6 text-center text-slate-500">
+                            No customer preview data available. Please try again.
+                          </td>
+                        </tr>
+                      ) : (
+                        previewData.previews.map((preview: any, index: number) => {
+                          const rentItem = preview.items?.find((item: any) => item.itemType === 'rent');
+                          const electricityItem = preview.items?.find((item: any) => item.itemType === 'electricity');
+                          const rentAmount = rentItem ? parseFloat(rentItem.amount) : 0;
+                          const electricityAmount = electricityItem ? parseFloat(electricityItem.amount) : 0;
                         
-                        return (
-                          <tr key={index} className="hover:bg-slate-25 transition-colors">
-                            <td className="border border-slate-200 p-3">
-                              <div className="font-medium text-slate-800">{preview.customer.name}</div>
-                              {electricityItem && (
-                                <div className="text-xs text-slate-500 mt-1">
-                                  Sharing electricity with {electricityItem.numberOfOccupants} occupants
+                          return (
+                            <tr key={index} className="hover:bg-slate-25 transition-colors">
+                              <td className="border border-slate-200 p-3">
+                                <div className="font-medium text-slate-800">{preview.customer.name}</div>
+                                {electricityItem && (
+                                  <div className="text-xs text-slate-500 mt-1">
+                                    Sharing electricity with {electricityItem.numberOfOccupants} occupants
+                                  </div>
+                                )}
+                              </td>
+                              <td className="border border-slate-200 p-3">
+                                <div className="font-medium text-slate-700">{previewData.property?.name}</div>
+                                <div className="text-xs text-slate-500">{previewData.property?.city}</div>
+                              </td>
+                              <td className="border border-slate-200 p-3">
+                                <div className="font-medium text-slate-700">{preview.room?.roomNumber}</div>
+                                <div className="text-xs text-slate-500">{preview.room?.roomType}</div>
+                              </td>
+                              <td className="border border-slate-200 p-3 text-center">
+                                <div className="text-sm text-slate-600">{preview.customer.phone}</div>
+                              </td>
+                              <td className="border border-slate-200 p-3 text-right">
+                                <div className="font-semibold text-green-600">{formatCurrency(rentAmount)}</div>
+                                {rentItem && (
+                                  <div className="text-xs text-slate-500">
+                                    {preview.billingPeriod.proratedDays}/{preview.billingPeriod.totalDaysInMonth} days
+                                  </div>
+                                )}
+                              </td>
+                              <td className="border border-slate-200 p-3 text-right">
+                                <div className="font-semibold text-yellow-600">
+                                  {electricityAmount > 0 ? formatCurrency(electricityAmount) : '-'}
                                 </div>
-                              )}
-                            </td>
-                            <td className="border border-slate-200 p-3">
-                              <div className="font-medium text-slate-700">{previewData.property?.name}</div>
-                              <div className="text-xs text-slate-500">{previewData.property?.city}</div>
-                            </td>
-                            <td className="border border-slate-200 p-3">
-                              <div className="font-medium text-slate-700">{preview.room?.roomNumber}</div>
-                              <div className="text-xs text-slate-500">{preview.room?.roomType}</div>
-                            </td>
-                            <td className="border border-slate-200 p-3 text-center">
-                              <div className="text-sm text-slate-600">{preview.customer.phone}</div>
-                            </td>
-                            <td className="border border-slate-200 p-3 text-right">
-                              <div className="font-semibold text-green-600">{formatCurrency(rentAmount)}</div>
-                              {rentItem && (
+                                {electricityItem && (
+                                  <div className="text-xs text-slate-500">
+                                    {electricityItem.totalUnits} units ÷ {electricityItem.numberOfOccupants}
+                                  </div>
+                                )}
+                              </td>
+                              <td className="border border-slate-200 p-3 text-right">
+                                <div className="font-bold text-blue-600 text-lg">{formatCurrency(preview.totalAmount)}</div>
+                              </td>
+                              <td className="border border-slate-200 p-3 text-center">
+                                <div className="text-sm font-medium text-slate-600">
+                                  {preview.billingPeriod.proratedDays}
+                                </div>
                                 <div className="text-xs text-slate-500">
-                                  {preview.billingPeriod.proratedDays}/{preview.billingPeriod.totalDaysInMonth} days
+                                  of {preview.billingPeriod.totalDaysInMonth}
                                 </div>
-                              )}
-                            </td>
-                            <td className="border border-slate-200 p-3 text-right">
-                              <div className="font-semibold text-yellow-600">
-                                {electricityAmount > 0 ? formatCurrency(electricityAmount) : '-'}
-                              </div>
-                              {electricityItem && (
-                                <div className="text-xs text-slate-500">
-                                  {electricityItem.totalUnits} units ÷ {electricityItem.numberOfOccupants}
-                                </div>
-                              )}
-                            </td>
-                            <td className="border border-slate-200 p-3 text-right">
-                              <div className="font-bold text-blue-600 text-lg">{formatCurrency(preview.totalAmount)}</div>
-                            </td>
-                            <td className="border border-slate-200 p-3 text-center">
-                              <div className="text-sm font-medium text-slate-600">
-                                {preview.billingPeriod.proratedDays}
-                              </div>
-                              <div className="text-xs text-slate-500">
-                                of {preview.billingPeriod.totalDaysInMonth}
-                              </div>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                      
+                              </td>
+                            </tr>
+                          );
+                        })
+                      )}
                       {/* Total Row */}
                       {previewData.previews?.length > 0 && (
                         <tr className="bg-slate-100 font-bold">
