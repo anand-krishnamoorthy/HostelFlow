@@ -246,7 +246,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post('/api/leads', isAuthenticated, async (req: any, res) => {
     try {
       console.log('Raw request body:', req.body);
-      const data = insertLeadSchema.parse(req.body);
+      
+      // Convert visitDate string to Date object if it exists
+      const bodyData = { ...req.body };
+      if (bodyData.visitDate && typeof bodyData.visitDate === 'string') {
+        bodyData.visitDate = new Date(bodyData.visitDate);
+      }
+      
+      const data = insertLeadSchema.parse(bodyData);
       console.log('Parsed data from schema:', data);
       data.assignedTo = req.user.claims.sub;
       console.log('Final data being sent to storage:', data);
