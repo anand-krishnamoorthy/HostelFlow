@@ -573,7 +573,7 @@ export class DatabaseStorage implements IStorage {
       // Get all active bookings for this room to share electricity costs
       const roomBookings = await db.select().from(bookings)
         .where(and(
-          eq(bookings.roomId, reading.roomId),
+          eq(bookings.roomId, reading.roomId as string),
           eq(bookings.status, 'active')
         ));
       
@@ -694,10 +694,10 @@ export class DatabaseStorage implements IStorage {
       const unitsConsumed = parseFloat(reading.unitsConsumed.toString());
       const totalElectricityAmount = unitsConsumed * effectiveRate;
       
-      // Get all active bookings for this room to calculate shared costs
+      // Get all active bookings for this room to calculate shared costs  
       const roomBookings = await db.select().from(bookings)
         .where(and(
-          eq(bookings.roomId, reading.roomId),
+          eq(bookings.roomId, reading.roomId as string),
           eq(bookings.status, 'active')
         ));
       
