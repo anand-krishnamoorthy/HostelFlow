@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Sidebar } from "@/components/layout/sidebar";
 import { Header } from "@/components/layout/header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -13,9 +13,11 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Users, Plus, Search, Phone, Calendar, Eye, Check } from "lucide-react";
 import { LeadModal } from "@/components/modals/lead-modal";
 import { isUnauthorizedError } from "@/lib/authUtils";
+import { apiRequest } from "@/lib/queryClient";
 
 export default function Leads() {
   const { toast } = useToast();
+  const queryClient = useQueryClient();
   const { isAuthenticated, isLoading } = useAuth();
   const [showLeadModal, setShowLeadModal] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
@@ -40,6 +42,63 @@ export default function Leads() {
     queryKey: ['/api/leads'],
     enabled: isAuthenticated,
   });
+
+  // Mutation for converting lead to guest
+  const convertToGuestMutation = useMutation({
+    mutationFn: async (leadData: any) => {
+      // First update lead status to converted
+      await apiRequest('PATCH', `/api/leads/${leadData.id}`, { 
+        status: 'converted' 
+      });
+      
+      // Then create a booking with lead information
+      return await apiRequest('POST', '/api/bookings', {
+        guestName: leadData.name,
+        guestPhone: leadData.phone,
+        guestEmail: leadData.email || '',
+        propertyId: leadData.propertyId || '', 
+        roomId: '', // Will be selected by user in booking form
+        checkInDate: new Date().toISOString().split('T')[0], // Today
+        monthlyRent: 0, // Will be set based on room selection
+        securityDeposit: 0, // Will be set based on room selection
+        status: 'pending', // Start as pending until room is assigned
+        notes: `Converted from lead. Original source: ${leadData.source}. ${leadData.notes || ''}`
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/leads'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/bookings'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/dashboard/stats'] });
+      toast({
+        title: "Lead Converted",
+        description: "Lead has been successfully converted to a guest booking. You can now assign a room.",
+      });
+    },
+    onError: (error: Error) => {
+      if (isUnauthorizedError(error)) {
+        toast({
+          title: "Unauthorized",
+          description: "You are logged out. Logging in again...",
+          variant: "destructive",
+        });
+        setTimeout(() => {
+          window.location.href = "/api/login";
+        }, 500);
+        return;
+      }
+      toast({
+        title: "Conversion Failed",
+        description: "Failed to convert lead to guest. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleConvertToGuest = (lead: any) => {
+    if (window.confirm(`Are you sure you want to convert ${lead.name} to a guest? This will create a new booking and mark the lead as converted.`)) {
+      convertToGuestMutation.mutate(lead);
+    }
+  };
 
   // Filter leads based on search and status
   const filteredLeads = leads.filter((lead: any) => {
@@ -319,9 +378,21 @@ export default function Leads() {
                             {new Date(lead.createdAt).toLocaleDateString()}
                           </TableCell>
                           <TableCell>
-                            <Button variant="outline" size="sm" data-testid={`button-view-lead-${lead.id}`}>
-                              View
-                            </Button>
+                            <div className="flex gap-2">
+                              <Button variant="outline" size="sm" data-testid={`button-view-lead-${lead.id}`}>
+                                View
+                              </Button>
+                              {lead.status === 'visited' && (
+                                <Button 
+                                  variant="default" 
+                                  size="sm" 
+                                  onClick={() => handleConvertToGuest(lead)}
+                                  data-testid={`button-convert-lead-${lead.id}`}
+                                >
+                                  Convert to Guest
+                                </Button>
+                              )}
+                            </div>
                           </TableCell>
                         </TableRow>
                       ))}

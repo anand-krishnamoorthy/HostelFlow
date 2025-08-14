@@ -123,7 +123,7 @@ export function LeadModal({ open, onOpenChange }: LeadModalProps) {
                   <FormItem>
                     <FormLabel>Email (Optional)</FormLabel>
                     <FormControl>
-                      <Input type="email" placeholder="john@example.com" {...field} value={field.value || ''} data-testid="input-lead-email" />
+                      <Input type="email" placeholder="john@example.com" {...field} value={field.value ?? ''} data-testid="input-lead-email" />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -196,7 +196,7 @@ export function LeadModal({ open, onOpenChange }: LeadModalProps) {
                       </FormControl>
                       <SelectContent>
                         <SelectItem value="">No specific property</SelectItem>
-                        {properties.map((property: any) => (
+                        {(properties as any[]).map((property: any) => (
                           <SelectItem key={property.id} value={property.id}>
                             {property.name}
                           </SelectItem>
