@@ -72,7 +72,7 @@ export function CheckInModal({ open, onOpenChange }: CheckInModalProps) {
       const response = await apiRequest("POST", "/api/bookings", data);
       
       // If this booking is linked to a lead, update the lead status to "converted"
-      if (data.leadId) {
+      if (data.leadId && data.leadId.trim() !== "") {
         await apiRequest("PUT", `/api/leads/${data.leadId}`, {
           status: "converted"
         });
@@ -86,7 +86,7 @@ export function CheckInModal({ open, onOpenChange }: CheckInModalProps) {
       queryClient.invalidateQueries({ queryKey: ['/api/leads'] });
       toast({
         title: "Success",
-        description: selectedLeadId ? "Lead converted and guest checked in successfully!" : "Guest checked in successfully",
+        description: selectedLeadId && selectedLeadId !== "manual" ? "Lead converted and guest checked in successfully!" : "Guest checked in successfully",
       });
       onOpenChange(false);
       form.reset();
@@ -116,8 +116,13 @@ export function CheckInModal({ open, onOpenChange }: CheckInModalProps) {
   });
 
   const onSubmit = (data: InsertBooking) => {
-    console.log("Form submission data:", data);
-    createBookingMutation.mutate(data);
+    // Clean up leadId - if empty string, set to null for database
+    const cleanedData = {
+      ...data,
+      leadId: data.leadId && data.leadId.trim() !== "" ? data.leadId : null
+    };
+    console.log("Form submission data:", cleanedData);
+    createBookingMutation.mutate(cleanedData);
   };
 
   const handleLeadChange = (leadId: string) => {
