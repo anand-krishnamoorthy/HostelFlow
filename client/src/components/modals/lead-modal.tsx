@@ -76,6 +76,8 @@ export function LeadModal({ open, onOpenChange }: LeadModalProps) {
 
   const onSubmit = (data: InsertLead) => {
     console.log('Lead data being submitted:', data);
+    console.log('Visit date value:', data.visitDate);
+    console.log('Visit date type:', typeof data.visitDate);
     createLeadMutation.mutate(data);
   };
 
