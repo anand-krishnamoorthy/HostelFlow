@@ -341,6 +341,7 @@ export default function Leads() {
                         <TableHead>Contact</TableHead>
                         <TableHead>Source</TableHead>
                         <TableHead>Status</TableHead>
+                        <TableHead>Visit Date</TableHead>
                         <TableHead>Created</TableHead>
                         <TableHead>Actions</TableHead>
                       </TableRow>
@@ -373,6 +374,15 @@ export default function Leads() {
                               {getStatusIcon(lead.status)}
                               {lead.status}
                             </Badge>
+                          </TableCell>
+                          <TableCell className="text-sm text-slate-500" data-testid={`text-lead-visit-date-${lead.id}`}>
+                            {lead.visitDate ? new Date(lead.visitDate).toLocaleDateString('en-IN', {
+                              day: '2-digit',
+                              month: 'short',
+                              year: 'numeric',
+                              hour: '2-digit',
+                              minute: '2-digit'
+                            }) : '-'}
                           </TableCell>
                           <TableCell className="text-sm text-slate-500" data-testid={`text-lead-created-${lead.id}`}>
                             {new Date(lead.createdAt).toLocaleDateString()}
