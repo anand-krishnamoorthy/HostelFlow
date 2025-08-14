@@ -466,57 +466,115 @@ export default function InvoicesPage() {
                 </div>
               </div>
 
-              {/* Individual Customer Previews */}
+              {/* Customer-wise Invoice Table */}
               <div className="space-y-4">
-                <h3 className="text-lg font-semibold">Individual Customer Invoices</h3>
-                {previewData.previews?.map((preview: any, index: number) => (
-                  <Card key={index} className="border-l-4 border-l-blue-500">
-                    <CardHeader className="pb-3">
-                      <div className="flex justify-between items-start">
-                        <div className="space-y-1">
-                          <CardTitle className="text-lg flex items-center gap-2">
-                            <User className="h-4 w-4" />
-                            {preview.customer.name}
-                          </CardTitle>
-                          {preview.customer.phone && (
-                            <div className="flex items-center gap-1 text-sm text-slate-600">
-                              <Phone className="h-3 w-3" />
-                              {preview.customer.phone}
-                            </div>
-                          )}
-                        </div>
-                        <div className="text-right">
-                          <div className="text-lg font-bold text-green-600">
-                            {formatCurrency(preview.totalAmount)}
-                          </div>
-                          <div className="text-xs text-slate-500">
-                            {preview.billingPeriod.proratedDays}/{preview.billingPeriod.totalDaysInMonth} days
-                          </div>
-                        </div>
-                      </div>
-                    </CardHeader>
-                    <CardContent>
-                      <div className="space-y-2">
-                        {preview.items.map((item: any, itemIndex: number) => (
-                          <div key={itemIndex} className="flex justify-between items-center py-2 border-b border-slate-100 last:border-0">
-                            <div className="flex-1">
-                              <div className="font-medium text-sm">{item.description}</div>
-                              {item.meterNumber && (
-                                <div className="text-xs text-slate-500">Meter: {item.meterNumber}</div>
+                <h3 className="text-lg font-semibold flex items-center gap-2">
+                  <User className="h-5 w-5" />
+                  Customer-wise Invoice Breakdown
+                </h3>
+                
+                <div className="overflow-x-auto">
+                  <table className="w-full border-collapse border border-slate-200 rounded-lg">
+                    <thead>
+                      <tr className="bg-slate-50">
+                        <th className="border border-slate-200 p-3 text-left font-semibold text-slate-700">Customer</th>
+                        <th className="border border-slate-200 p-3 text-left font-semibold text-slate-700">Property</th>
+                        <th className="border border-slate-200 p-3 text-left font-semibold text-slate-700">Room</th>
+                        <th className="border border-slate-200 p-3 text-center font-semibold text-slate-700">Phone</th>
+                        <th className="border border-slate-200 p-3 text-right font-semibold text-green-600">Rent</th>
+                        <th className="border border-slate-200 p-3 text-right font-semibold text-yellow-600">Electricity</th>
+                        <th className="border border-slate-200 p-3 text-right font-semibold text-blue-600">Total</th>
+                        <th className="border border-slate-200 p-3 text-center font-semibold text-slate-700">Days</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {previewData.previews?.map((preview: any, index: number) => {
+                        const rentItem = preview.items.find((item: any) => item.itemType === 'rent');
+                        const electricityItem = preview.items.find((item: any) => item.itemType === 'electricity');
+                        const rentAmount = rentItem ? parseFloat(rentItem.amount) : 0;
+                        const electricityAmount = electricityItem ? parseFloat(electricityItem.amount) : 0;
+                        
+                        return (
+                          <tr key={index} className="hover:bg-slate-25 transition-colors">
+                            <td className="border border-slate-200 p-3">
+                              <div className="font-medium text-slate-800">{preview.customer.name}</div>
+                              {electricityItem && (
+                                <div className="text-xs text-slate-500 mt-1">
+                                  Sharing electricity with {electricityItem.numberOfOccupants} occupants
+                                </div>
                               )}
-                            </div>
-                            <div className="text-right">
-                              <div className="font-semibold">{formatCurrency(item.amount)}</div>
-                              <div className="text-xs text-slate-500">
-                                {item.quantity} × ₹{item.unitRate}
+                            </td>
+                            <td className="border border-slate-200 p-3">
+                              <div className="font-medium text-slate-700">{previewData.property?.name}</div>
+                              <div className="text-xs text-slate-500">{previewData.property?.city}</div>
+                            </td>
+                            <td className="border border-slate-200 p-3">
+                              <div className="font-medium text-slate-700">{preview.room?.roomNumber}</div>
+                              <div className="text-xs text-slate-500">{preview.room?.roomType}</div>
+                            </td>
+                            <td className="border border-slate-200 p-3 text-center">
+                              <div className="text-sm text-slate-600">{preview.customer.phone}</div>
+                            </td>
+                            <td className="border border-slate-200 p-3 text-right">
+                              <div className="font-semibold text-green-600">{formatCurrency(rentAmount)}</div>
+                              {rentItem && (
+                                <div className="text-xs text-slate-500">
+                                  {preview.billingPeriod.proratedDays}/{preview.billingPeriod.totalDaysInMonth} days
+                                </div>
+                              )}
+                            </td>
+                            <td className="border border-slate-200 p-3 text-right">
+                              <div className="font-semibold text-yellow-600">
+                                {electricityAmount > 0 ? formatCurrency(electricityAmount) : '-'}
                               </div>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </CardContent>
-                  </Card>
-                ))}
+                              {electricityItem && (
+                                <div className="text-xs text-slate-500">
+                                  {electricityItem.totalUnits} units ÷ {electricityItem.numberOfOccupants}
+                                </div>
+                              )}
+                            </td>
+                            <td className="border border-slate-200 p-3 text-right">
+                              <div className="font-bold text-blue-600 text-lg">{formatCurrency(preview.totalAmount)}</div>
+                            </td>
+                            <td className="border border-slate-200 p-3 text-center">
+                              <div className="text-sm font-medium text-slate-600">
+                                {preview.billingPeriod.proratedDays}
+                              </div>
+                              <div className="text-xs text-slate-500">
+                                of {preview.billingPeriod.totalDaysInMonth}
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                      
+                      {/* Total Row */}
+                      {previewData.previews?.length > 0 && (
+                        <tr className="bg-slate-100 font-bold">
+                          <td colSpan={4} className="border border-slate-200 p-3 text-right font-bold text-slate-800">
+                            Total ({previewData.totalCustomers} customers):
+                          </td>
+                          <td className="border border-slate-200 p-3 text-right font-bold text-green-600">
+                            {formatCurrency(previewData.previews.reduce((sum: number, p: any) => {
+                              const rentItem = p.items.find((item: any) => item.itemType === 'rent');
+                              return sum + (rentItem ? parseFloat(rentItem.amount) : 0);
+                            }, 0))}
+                          </td>
+                          <td className="border border-slate-200 p-3 text-right font-bold text-yellow-600">
+                            {formatCurrency(previewData.previews.reduce((sum: number, p: any) => {
+                              const electricityItem = p.items.find((item: any) => item.itemType === 'electricity');
+                              return sum + (electricityItem ? parseFloat(electricityItem.amount) : 0);
+                            }, 0))}
+                          </td>
+                          <td className="border border-slate-200 p-3 text-right font-bold text-blue-600 text-lg">
+                            {formatCurrency(previewData.grandTotal)}
+                          </td>
+                          <td className="border border-slate-200 p-3"></td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
               </div>
 
               {/* Action Buttons */}

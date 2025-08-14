@@ -740,6 +740,9 @@ export class DatabaseStorage implements IStorage {
       totalAmount += consumptionAmount;
     }
 
+    // Get room details for the preview
+    const roomDetails = roomData[0] || await db.select().from(rooms).where(eq(rooms.id, booking.roomId)).then(r => r[0]);
+
     return {
       customer: {
         name: booking.guestName,
@@ -748,6 +751,12 @@ export class DatabaseStorage implements IStorage {
         roomId: booking.roomId,
         checkInDate: booking.checkInDate
       },
+      room: roomDetails ? {
+        roomNumber: roomDetails.roomNumber,
+        roomType: roomDetails.roomType,
+        totalBeds: roomDetails.totalBeds,
+        occupiedBeds: roomDetails.occupiedBeds
+      } : null,
       billingPeriod: {
         start: actualBillingStart.toISOString().split('T')[0],
         end: billingPeriodEnd.toISOString().split('T')[0],
