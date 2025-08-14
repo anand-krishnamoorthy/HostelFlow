@@ -553,12 +553,18 @@ export class DatabaseStorage implements IStorage {
       // Use room's electricity rate if configured and room has electricity included
       if (roomData && roomData.electricityIncluded && roomData.electricityRatePerUnit) {
         effectiveRate = parseFloat(roomData.electricityRatePerUnit.toString());
+        console.log(`[DEBUG] Using room electricity rate: ₹${effectiveRate}/unit`);
+      } else {
+        console.log(`[DEBUG] Using meter reading rate: ₹${effectiveRate}/unit`);
       }
       
       const unitsConsumed = parseFloat(reading.unitsConsumed.toString());
       const consumptionAmount = unitsConsumed * effectiveRate;
       
-      await this.createInvoiceItem({
+      console.log(`[DEBUG] Creating electricity invoice item:`);
+      console.log(`[DEBUG] Units: ${unitsConsumed}, Rate: ₹${effectiveRate}, Amount: ₹${consumptionAmount}`);
+      
+      const electricityItem = await this.createInvoiceItem({
         invoiceId: invoice.id,
         bookingId: booking.id,
         roomId: booking.roomId,
@@ -570,12 +576,16 @@ export class DatabaseStorage implements IStorage {
         amount: consumptionAmount.toFixed(2),
         notes: `Meter: ${reading.meterNumber}, Reading Period: ${reading.readingPeriod}`,
       });
+      
+      console.log(`[DEBUG] Created electricity item:`, electricityItem);
       totalAmount += consumptionAmount;
 
       // Mark meter reading as processed
       await db.update(meterReadings)
         .set({ isProcessed: true })
         .where(eq(meterReadings.id, reading.id));
+      
+      console.log(`[DEBUG] Updated total amount: ₹${totalAmount}`);
     }
 
     // Update invoice total
