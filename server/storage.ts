@@ -535,7 +535,7 @@ export class DatabaseStorage implements IStorage {
         eq(meterReadings.isProcessed, false)
       ));
 
-    console.log(`[DEBUG] Invoice generation for booking ${booking.id}:`);
+    console.log(`[DEBUG] Invoice generation for booking ${booking.id} (${booking.guestName}):`);
     console.log(`[DEBUG] Room ID: ${booking.roomId}, Month: ${month}`);
     console.log(`[DEBUG] Found ${meterReadingResults.length} meter readings`);
     console.log(`[DEBUG] Meter readings:`, meterReadingResults.map(r => ({
@@ -546,6 +546,9 @@ export class DatabaseStorage implements IStorage {
       readingPeriod: r.readingPeriod,
       isProcessed: r.isProcessed
     })));
+
+    // Also check if this booking's room matches the meter reading room
+    console.log(`[DEBUG] Checking if room ${booking.roomId} matches any meter reading rooms...`);
 
     // Process electricity charges - shared among room occupants
     const processedMeterReadings = new Set<string>();
