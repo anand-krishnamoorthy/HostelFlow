@@ -36,7 +36,7 @@ export function LeadModal({ open, onOpenChange }: LeadModalProps) {
       status: "contact",
       propertyId: "none",
       notes: "",
-      visitDate: null,
+      visitDate: undefined,
     },
   });
 
@@ -221,11 +221,11 @@ export function LeadModal({ open, onOpenChange }: LeadModalProps) {
                   <FormControl>
                     <Input 
                       type="datetime-local" 
-                      value={field.value ? new Date(field.value).toISOString().slice(0, 16) : ""}
+                      value={field.value ? (field.value instanceof Date ? field.value : new Date(field.value)).toISOString().slice(0, 16) : ""}
                       onChange={(e) => {
                         const value = e.target.value;
                         console.log('Visit date input value:', value);
-                        const parsedDate = value ? new Date(value).toISOString() : null;
+                        const parsedDate = value ? new Date(value) : null;
                         console.log('Parsed date:', parsedDate);
                         field.onChange(parsedDate);
                       }}
