@@ -535,6 +535,18 @@ export class DatabaseStorage implements IStorage {
         eq(meterReadings.isProcessed, false)
       ));
 
+    console.log(`[DEBUG] Invoice generation for booking ${booking.id}:`);
+    console.log(`[DEBUG] Room ID: ${booking.roomId}, Month: ${month}`);
+    console.log(`[DEBUG] Found ${meterReadingResults.length} meter readings`);
+    console.log(`[DEBUG] Meter readings:`, meterReadingResults.map(r => ({
+      id: r.id,
+      meterNumber: r.meterNumber,
+      unitsConsumed: r.unitsConsumed,
+      ratePerUnit: r.ratePerUnit,
+      readingPeriod: r.readingPeriod,
+      isProcessed: r.isProcessed
+    })));
+
     for (const reading of meterReadingResults) {
       let effectiveRate = parseFloat(reading.ratePerUnit.toString());
       
