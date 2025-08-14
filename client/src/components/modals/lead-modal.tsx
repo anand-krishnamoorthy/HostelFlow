@@ -7,6 +7,23 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { useForm } from "react-hook-form";
+
+// Helper functions to handle datetime-local timezone issues
+function formatDateForInput(date: Date | string): string {
+  const dateObj = date instanceof Date ? date : new Date(date);
+  // Create a local date representation without timezone conversion
+  const year = dateObj.getFullYear();
+  const month = String(dateObj.getMonth() + 1).padStart(2, '0');
+  const day = String(dateObj.getDate()).padStart(2, '0');
+  const hours = String(dateObj.getHours()).padStart(2, '0');
+  const minutes = String(dateObj.getMinutes()).padStart(2, '0');
+  return `${year}-${month}-${day}T${hours}:${minutes}`;
+}
+
+function parseDateFromInput(dateTimeString: string): Date {
+  // Parse the datetime-local string as a local date
+  return new Date(dateTimeString);
+}
 import { zodResolver } from "@hookform/resolvers/zod";
 import { insertLeadSchema, type InsertLead } from "@shared/schema";
 import { apiRequest } from "@/lib/queryClient";
@@ -221,11 +238,11 @@ export function LeadModal({ open, onOpenChange }: LeadModalProps) {
                   <FormControl>
                     <Input 
                       type="datetime-local" 
-                      value={field.value ? (field.value instanceof Date ? field.value : new Date(field.value)).toISOString().slice(0, 16) : ""}
+                      value={field.value ? formatDateForInput(field.value) : ""}
                       onChange={(e) => {
                         const value = e.target.value;
                         console.log('Visit date input value:', value);
-                        const parsedDate = value ? new Date(value) : null;
+                        const parsedDate = value ? parseDateFromInput(value) : null;
                         console.log('Parsed date:', parsedDate);
                         field.onChange(parsedDate);
                       }}
