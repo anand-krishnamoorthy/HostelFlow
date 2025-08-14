@@ -320,7 +320,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Use database transaction to prevent race conditions
       const result = await db.transaction(async (tx) => {
         // 1. Check if bed exists and get current status
-        const bedQuery = await tx.select().from(beds).where(eq(beds.id, data.bedId));
+        const bedQuery = await tx.select().from(beds).where(eq(beds.id, data.bedId!));
         const bed = bedQuery[0];
         if (!bed) {
           throw new Error("Bed not found");
@@ -336,7 +336,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           .select()
           .from(bookings)
           .where(and(
-            eq(bookings.bedId, data.bedId),
+            eq(bookings.bedId, data.bedId!),
             eq(bookings.status, 'active')
           ));
         const existingBooking = existingBookingQuery[0];
@@ -363,7 +363,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         await tx
           .update(beds)
           .set({ isOccupied: true, updatedAt: new Date() })
-          .where(eq(beds.id, data.bedId));
+          .where(eq(beds.id, data.bedId!));
 
         // 7. Update room occupancy count
         await tx
@@ -1000,7 +1000,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post('/api/message-templates', isAuthenticated, async (req, res) => {
     try {
-      const userId = req.user?.claims?.sub;
+      const userId = (req.user as any)?.claims?.sub;
       const templateData = { ...req.body, createdBy: userId };
       
       const template = await storage.createMessageTemplate(templateData);
