@@ -55,6 +55,10 @@ export function CheckInModal({ open, onOpenChange }: CheckInModalProps) {
       permanentAddress: "",
       emergencyContactName: "",
       emergencyContactPhone: "",
+      alternateContactName: "",
+      alternateContactPhone: "",
+      vehicleType: "",
+      vehicleRegistration: "",
       idProofType: "",
       idProofNumber: "",
       checkInDate: new Date().toISOString().split('T')[0],
@@ -116,10 +120,12 @@ export function CheckInModal({ open, onOpenChange }: CheckInModalProps) {
   });
 
   const onSubmit = (data: InsertBooking) => {
-    // Clean up leadId - if empty string, set to null for database
+    // Clean up data - handle null/empty values properly
     const cleanedData = {
       ...data,
-      leadId: data.leadId && data.leadId.trim() !== "" ? data.leadId : null
+      leadId: data.leadId && data.leadId.trim() !== "" ? data.leadId : null,
+      vehicleType: data.vehicleType && data.vehicleType.trim() !== "" && data.vehicleType !== " " ? data.vehicleType : null,
+      vehicleRegistration: data.vehicleRegistration && data.vehicleRegistration.trim() !== "" ? data.vehicleRegistration : null
     };
     console.log("Form submission data:", cleanedData);
     createBookingMutation.mutate(cleanedData);
@@ -211,7 +217,7 @@ export function CheckInModal({ open, onOpenChange }: CheckInModalProps) {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[700px]" data-testid="modal-check-in">
+      <DialogContent className="sm:max-w-[900px] max-h-[90vh] overflow-y-auto" data-testid="modal-check-in">
         <DialogHeader>
           <DialogTitle>Guest Check-in</DialogTitle>
         </DialogHeader>
@@ -251,134 +257,142 @@ export function CheckInModal({ open, onOpenChange }: CheckInModalProps) {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <FormField
-                control={form.control}
-                name="guestName"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Guest Name</FormLabel>
-                    <FormControl>
-                      <Input placeholder="Enter guest name" {...field} data-testid="input-guest-name" />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="guestPhone"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Phone Number</FormLabel>
-                    <FormControl>
-                      <Input placeholder="+91 98765 43210" {...field} data-testid="input-guest-phone" />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="guestEmail"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Email (Optional)</FormLabel>
-                    <FormControl>
-                      <Input type="email" placeholder="guest@example.com" {...field} value={field.value || ''} data-testid="input-guest-email" />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="checkInDate"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Check-in Date</FormLabel>
-                    <FormControl>
-                      <Input type="date" {...field} data-testid="input-checkin-date" />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+            {/* Basic Guest Information */}
+            <div className="space-y-4">
+              <h3 className="text-lg font-medium">Guest Information</h3>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <FormField
+                  control={form.control}
+                  name="guestName"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Guest Name</FormLabel>
+                      <FormControl>
+                        <Input placeholder="Enter guest name" {...field} data-testid="input-guest-name" />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="guestPhone"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Phone Number</FormLabel>
+                      <FormControl>
+                        <Input placeholder="+91 98765 43210" {...field} data-testid="input-guest-phone" />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="guestEmail"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Email (Optional)</FormLabel>
+                      <FormControl>
+                        <Input type="email" placeholder="guest@example.com" {...field} value={field.value || ''} data-testid="input-guest-email" />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="checkInDate"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Check-in Date</FormLabel>
+                      <FormControl>
+                        <Input type="date" {...field} data-testid="input-checkin-date" />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <FormField
-                control={form.control}
-                name="propertyId"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Property</FormLabel>
-                    <Select onValueChange={handlePropertyChange} value={field.value}>
-                      <FormControl>
-                        <SelectTrigger data-testid="select-property">
-                          <SelectValue placeholder="Select Property" />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        {properties.map((property: any) => (
-                          <SelectItem key={property.id} value={property.id}>
-                            {property.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="roomId"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Room Number</FormLabel>
-                    <Select onValueChange={handleRoomChange} value={field.value}>
-                      <FormControl>
-                        <SelectTrigger data-testid="select-room">
-                          <SelectValue placeholder="Select Room" />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        {availableRooms.map((room: any) => (
-                          <SelectItem key={room.id} value={room.id}>
-                            Room {room.roomNumber} ({room.totalBeds - room.occupiedBeds} beds available)
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="bedId"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Bed</FormLabel>
-                    <Select onValueChange={handleBedChange} value={field.value || ""} disabled={!selectedRoomId}>
-                      <FormControl>
-                        <SelectTrigger data-testid="select-bed">
-                          <SelectValue placeholder="Select Bed" />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        {availableBeds.map((bed: any) => (
-                          <SelectItem key={bed.id} value={bed.id}>
-                            Bed {bed.bedNumber}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+            {/* Property & Room Selection */}
+            <div className="space-y-4">
+              <h3 className="text-lg font-medium">Room Assignment</h3>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <FormField
+                  control={form.control}
+                  name="propertyId"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Property</FormLabel>
+                      <Select onValueChange={handlePropertyChange} value={field.value}>
+                        <FormControl>
+                          <SelectTrigger data-testid="select-property">
+                            <SelectValue placeholder="Select Property" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          {properties.map((property: any) => (
+                            <SelectItem key={property.id} value={property.id}>
+                              {property.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="roomId"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Room Number</FormLabel>
+                      <Select onValueChange={handleRoomChange} value={field.value}>
+                        <FormControl>
+                          <SelectTrigger data-testid="select-room">
+                            <SelectValue placeholder="Select Room" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          {availableRooms.map((room: any) => (
+                            <SelectItem key={room.id} value={room.id}>
+                              Room {room.roomNumber} ({room.totalBeds - room.occupiedBeds} beds available)
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="bedId"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Bed</FormLabel>
+                      <Select onValueChange={handleBedChange} value={field.value || ""} disabled={!selectedRoomId}>
+                        <FormControl>
+                          <SelectTrigger data-testid="select-bed">
+                            <SelectValue placeholder="Select Bed" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          {availableBeds.map((bed: any) => (
+                            <SelectItem key={bed.id} value={bed.id}>
+                              Bed {bed.bedNumber}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
             </div>
 
             {/* Address Information */}
@@ -447,9 +461,9 @@ export function CheckInModal({ open, onOpenChange }: CheckInModalProps) {
               </div>
             </div>
 
-            {/* Alternate Contact */}
+            {/* Alternate Contact & Vehicle Details */}
             <div className="space-y-4">
-              <h3 className="text-lg font-medium">Alternate Contact</h3>
+              <h3 className="text-lg font-medium">Additional Information</h3>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <FormField
                   control={form.control}
@@ -477,46 +491,91 @@ export function CheckInModal({ open, onOpenChange }: CheckInModalProps) {
                     </FormItem>
                   )}
                 />
+                <FormField
+                  control={form.control}
+                  name="vehicleType"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Vehicle Type (Optional)</FormLabel>
+                      <Select onValueChange={field.onChange} value={field.value}>
+                        <FormControl>
+                          <SelectTrigger data-testid="select-vehicle-type">
+                            <SelectValue placeholder="Select Vehicle Type" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          <SelectItem value=" ">No Vehicle</SelectItem>
+                          <SelectItem value="Car">Car</SelectItem>
+                          <SelectItem value="Bike">Bike</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="vehicleRegistration"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Vehicle Registration (Optional)</FormLabel>
+                      <FormControl>
+                        <Input 
+                          placeholder="TN 01 AB 1234" 
+                          {...field} 
+                          value={field.value || ''} 
+                          data-testid="input-vehicle-registration"
+                          disabled={!form.watch("vehicleType") || form.watch("vehicleType") === " "}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <FormField
-                control={form.control}
-                name="idProofType"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>ID Proof Type</FormLabel>
-                    <Select onValueChange={field.onChange} value={field.value}>
+            {/* ID Proof Information */}
+            <div className="space-y-4">
+              <h3 className="text-lg font-medium">Identity Verification</h3>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <FormField
+                  control={form.control}
+                  name="idProofType"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>ID Proof Type</FormLabel>
+                      <Select onValueChange={field.onChange} value={field.value}>
+                        <FormControl>
+                          <SelectTrigger data-testid="select-id-type">
+                            <SelectValue placeholder="Select ID Type" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          <SelectItem value="aadhaar">Aadhaar Card</SelectItem>
+                          <SelectItem value="pan">PAN Card</SelectItem>
+                          <SelectItem value="license">Driving License</SelectItem>
+                          <SelectItem value="passport">Passport</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="idProofNumber"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>ID Proof Number</FormLabel>
                       <FormControl>
-                        <SelectTrigger data-testid="select-id-type">
-                          <SelectValue placeholder="Select ID Type" />
-                        </SelectTrigger>
+                        <Input placeholder="Enter ID number" {...field} data-testid="input-id-number" />
                       </FormControl>
-                      <SelectContent>
-                        <SelectItem value="aadhaar">Aadhaar Card</SelectItem>
-                        <SelectItem value="pan">PAN Card</SelectItem>
-                        <SelectItem value="license">Driving License</SelectItem>
-                        <SelectItem value="passport">Passport</SelectItem>
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="idProofNumber"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>ID Proof Number</FormLabel>
-                    <FormControl>
-                      <Input placeholder="Enter ID number" {...field} data-testid="input-id-number" />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
             </div>
 
             <div className="border-t border-slate-200 pt-6">

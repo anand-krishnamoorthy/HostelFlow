@@ -118,6 +118,8 @@ export const bookings = pgTable("bookings", {
   emergencyContactPhone: varchar("emergency_contact_phone", { length: 20 }),
   alternateContactName: varchar("alternate_contact_name", { length: 255 }),
   alternateContactPhone: varchar("alternate_contact_phone", { length: 20 }),
+  vehicleType: varchar("vehicle_type", { length: 20 }), // 'Car', 'Bike', or null for no vehicle
+  vehicleRegistration: varchar("vehicle_registration", { length: 20 }), // Registration number
   idProofType: varchar("id_proof_type", { length: 50 }).notNull(),
   idProofNumber: varchar("id_proof_number", { length: 100 }).notNull(),
   checkInDate: date("check_in_date").notNull(),
