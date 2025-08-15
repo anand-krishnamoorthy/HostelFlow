@@ -51,6 +51,7 @@ const formSchema = z.object({
   floor: z.string().min(1, "Floor is required"),
   totalBeds: z.number().min(1, "Must have at least 1 bed").max(5, "Maximum 5 beds allowed"),
   monthlyRent: z.number().min(0, "Rent must be positive"),
+  dayRent: z.number().min(0, "Day rent must be positive").optional(),
   securityDeposit: z.number().min(0, "Security deposit must be positive"),
   propertyId: z.string().min(1, "Property is required"),
   amenities: z.array(z.string()).default([]),
@@ -69,6 +70,7 @@ const bulkFormSchema = z.object({
     roomType: z.string().min(1, "Room type is required"),
     count: z.number().min(1, "Count must be at least 1").max(20, "Cannot create more than 20 rooms of same type at once"),
     monthlyRent: z.number().min(0, "Monthly rent must be non-negative"),
+    dayRent: z.number().min(0, "Day rent must be non-negative").optional(),
     securityDeposit: z.number().min(0, "Security deposit must be non-negative"),
     electricityBillingType: z.enum(['meter_reading', 'room_rate', 'included_in_rent', 'bimonthly_fixed']).default('meter_reading'),
     electricityRatePerUnit: z.number().min(0, "Electricity rate must be non-negative").default(0),
@@ -549,193 +551,212 @@ export default function RoomsPage() {
 
       {/* Add Room Dialog */}
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-        <DialogContent className="sm:max-w-[425px]">
+        <DialogContent className="sm:max-w-[800px] max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Add New Room</DialogTitle>
           </DialogHeader>
           <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+              
+              {/* Basic Information Section */}
+              <div className="space-y-4">
+                <h4 className="text-sm font-semibold text-slate-900 border-b pb-2">Basic Information</h4>
+                
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  <FormField
+                    control={form.control}
+                    name="propertyId"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Property</FormLabel>
+                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                          <FormControl>
+                            <SelectTrigger data-testid="select-property">
+                              <SelectValue placeholder="Select a property" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            {properties.map((property) => (
+                              <SelectItem key={property.id} value={property.id}>
+                                {property.name}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
 
-                <FormField
-                  control={form.control}
-                  name="propertyId"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Property</FormLabel>
-                      <Select onValueChange={field.onChange} defaultValue={field.value}>
+                  <FormField
+                    control={form.control}
+                    name="roomNumber"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Room Number</FormLabel>
                         <FormControl>
-                          <SelectTrigger data-testid="select-property">
-                            <SelectValue placeholder="Select a property" />
-                          </SelectTrigger>
+                          <Input {...field} placeholder="e.g., 101, A-12" data-testid="input-room-number" />
                         </FormControl>
-                        <SelectContent>
-                          {properties.map((property) => (
-                            <SelectItem key={property.id} value={property.id}>
-                              {property.name}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
 
-                <FormField
-                  control={form.control}
-                  name="roomNumber"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Room Number</FormLabel>
-                      <FormControl>
-                        <Input {...field} placeholder="e.g., 101, A-12" data-testid="input-room-number" />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+                  <FormField
+                    control={form.control}
+                    name="roomType"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Room Type</FormLabel>
+                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                          <FormControl>
+                            <SelectTrigger data-testid="select-room-type">
+                              <SelectValue placeholder="Select room type" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            <SelectItem value="single">Single (1 Bed)</SelectItem>
+                            <SelectItem value="double">Double (2 Beds)</SelectItem>
+                            <SelectItem value="triple">Triple (3 Beds)</SelectItem>
+                            <SelectItem value="quad">Quad (4 Beds)</SelectItem>
+                            <SelectItem value="quintuple">Quintuple (5 Beds)</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+                
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <FormField
+                    control={form.control}
+                    name="floor"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Floor</FormLabel>
+                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                          <FormControl>
+                            <SelectTrigger data-testid="select-floor">
+                              <SelectValue placeholder="Select floor" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            {FLOOR_OPTIONS.map((floor) => (
+                              <SelectItem key={floor} value={floor}>
+                                {floor}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
 
-                <FormField
-                  control={form.control}
-                  name="roomType"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Room Type</FormLabel>
-                      <Select onValueChange={field.onChange} defaultValue={field.value}>
+                  <FormField
+                    control={form.control}
+                    name="totalBeds"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Total Beds</FormLabel>
                         <FormControl>
-                          <SelectTrigger data-testid="select-room-type">
-                            <SelectValue placeholder="Select room type" />
-                          </SelectTrigger>
+                          <Input
+                            {...field}
+                            type="number"
+                            min="1"
+                            max="5"
+                            onChange={(e) => field.onChange(parseInt(e.target.value) || 1)}
+                            data-testid="input-total-beds"
+                          />
                         </FormControl>
-                        <SelectContent>
-                          <SelectItem value="single">Single (1 Bed)</SelectItem>
-                          <SelectItem value="double">Double (2 Beds)</SelectItem>
-                          <SelectItem value="triple">Triple (3 Beds)</SelectItem>
-                          <SelectItem value="quad">Quad (4 Beds)</SelectItem>
-                          <SelectItem value="quintuple">Quintuple (5 Beds)</SelectItem>
-                        </SelectContent>
-                      </Select>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+              </div>
 
-                <FormField
-                  control={form.control}
-                  name="floor"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Floor</FormLabel>
-                      <Select onValueChange={field.onChange} defaultValue={field.value}>
+              {/* Pricing Section */}
+              <div className="space-y-4">
+                <h4 className="text-sm font-semibold text-slate-900 border-b pb-2">Pricing Information</h4>
+                
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <FormField
+                    control={form.control}
+                    name="monthlyRent"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Monthly Rent (₹)</FormLabel>
                         <FormControl>
-                          <SelectTrigger data-testid="select-floor">
-                            <SelectValue placeholder="Select floor" />
-                          </SelectTrigger>
+                          <Input
+                            {...field}
+                            type="number"
+                            min="0"
+                            step="100"
+                            onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
+                            data-testid="input-monthly-rent"
+                          />
                         </FormControl>
-                        <SelectContent>
-                          {FLOOR_OPTIONS.map((floor) => (
-                            <SelectItem key={floor} value={floor}>
-                              {floor}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
 
-                <FormField
-                  control={form.control}
-                  name="totalBeds"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Total Beds</FormLabel>
-                      <FormControl>
-                        <Input
-                          {...field}
-                          type="number"
-                          min="1"
-                          max="5"
-                          onChange={(e) => field.onChange(parseInt(e.target.value) || 1)}
-                          data-testid="input-total-beds"
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+                  <FormField
+                    control={form.control}
+                    name="dayRent"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Day Rent (₹)</FormLabel>
+                        <FormControl>
+                          <Input
+                            {...field}
+                            type="number"
+                            min="0"
+                            step="10"
+                            onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
+                            data-testid="input-day-rent"
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
 
-                <FormField
-                  control={form.control}
-                  name="monthlyRent"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Monthly Rent (₹)</FormLabel>
-                      <FormControl>
-                        <Input
-                          {...field}
-                          type="number"
-                          min="0"
-                          step="100"
-                          onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
-                          data-testid="input-monthly-rent"
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+                  <FormField
+                    control={form.control}
+                    name="securityDeposit"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Security Deposit (₹)</FormLabel>
+                        <FormControl>
+                          <Input
+                            {...field}
+                            type="number"
+                            min="0"
+                            step="100"
+                            onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
+                            data-testid="input-security-deposit"
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+              </div>
 
-                <FormField
-                  control={form.control}
-                  name="dayRent"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Day Rent (₹)</FormLabel>
-                      <FormControl>
-                        <Input
-                          {...field}
-                          type="number"
-                          min="0"
-                          step="10"
-                          onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
-                          data-testid="input-day-rent"
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
-                <FormField
-                  control={form.control}
-                  name="securityDeposit"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Security Deposit (₹)</FormLabel>
-                      <FormControl>
-                        <Input
-                          {...field}
-                          type="number"
-                          min="0"
-                          step="100"
-                          onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
-                          data-testid="input-security-deposit"
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
+              {/* Amenities Section */}
+              <div className="space-y-4">
+                <h4 className="text-sm font-semibold text-slate-900 border-b pb-2">Room Amenities</h4>
+                
                 <FormField
                   control={form.control}
                   name="amenities"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Room Amenities</FormLabel>
-                      <div className="grid grid-cols-2 gap-3">
+                      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                         {AVAILABLE_AMENITIES.map((amenity) => (
                           <div key={amenity} className="flex items-center space-x-2">
                             <Checkbox
@@ -764,14 +785,16 @@ export default function RoomsPage() {
                     </FormItem>
                   )}
                 />
+              </div>
 
-                {/* Electricity Configuration */}
+              {/* Electricity Configuration */}
+              <div className="space-y-4">
+                <h4 className="text-sm font-semibold text-slate-900 border-b pb-2 flex items-center gap-2">
+                  <Zap className="h-4 w-4 text-orange-600" />
+                  Electricity Configuration
+                </h4>
+                
                 <div className="border rounded-lg p-4 space-y-4">
-                  <div className="flex items-center gap-2">
-                    <Zap className="h-4 w-4 text-orange-600" />
-                    <h3 className="font-medium text-sm">Electricity Configuration</h3>
-                  </div>
-                  
                   <FormField
                     control={form.control}
                     name="electricityBillingType"
@@ -879,8 +902,9 @@ export default function RoomsPage() {
                     />
                   )}
                 </div>
+              </div>
 
-                <div className="flex justify-end space-x-2">
+              <div className="flex justify-end space-x-2 pt-4 border-t">
                   <Button
                     type="button"
                     variant="outline"
