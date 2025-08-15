@@ -928,7 +928,7 @@ export default function RoomsPage() {
 
       {/* Bulk Create Rooms Dialog */}
       <Dialog open={isBulkDialogOpen} onOpenChange={setIsBulkDialogOpen}>
-        <DialogContent className="sm:max-w-[600px] max-h-[90vh] overflow-y-auto">
+        <DialogContent className="sm:max-w-[900px] max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Bulk Create Rooms</DialogTitle>
             <p className="text-sm text-muted-foreground">
@@ -936,41 +936,47 @@ export default function RoomsPage() {
             </p>
           </DialogHeader>
           <Form {...bulkForm}>
-            <form onSubmit={bulkForm.handleSubmit(handleBulkSubmit)} className="space-y-4">
-              <FormField
-                control={bulkForm.control}
-                name="propertyId"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Property</FormLabel>
-                    <Select onValueChange={field.onChange} value={field.value}>
-                      <FormControl>
-                        <SelectTrigger data-testid="select-bulk-property">
-                          <SelectValue placeholder="Select a property" />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        {properties.map((property) => (
-                          <SelectItem key={property.id} value={property.id}>
-                            {property.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <p className="text-xs text-gray-600">
-                      Room numbers will be auto-generated (e.g., ABCR1, ABCR2, etc.)
-                    </p>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+            <form onSubmit={bulkForm.handleSubmit(handleBulkSubmit)} className="space-y-6">
+              
+              {/* Basic Setup Section */}
+              <div className="space-y-4">
+                <h4 className="text-sm font-semibold text-slate-900 border-b pb-2">Basic Setup</h4>
+                
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <FormField
+                    control={bulkForm.control}
+                    name="propertyId"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Property</FormLabel>
+                        <Select onValueChange={field.onChange} value={field.value}>
+                          <FormControl>
+                            <SelectTrigger data-testid="select-bulk-property">
+                              <SelectValue placeholder="Select a property" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            {properties.map((property) => (
+                              <SelectItem key={property.id} value={property.id}>
+                                {property.name}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <p className="text-xs text-gray-600">
+                          Room numbers will be auto-generated (e.g., ABCR1, ABCR2, etc.)
+                        </p>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
 
-              <FormField
-                control={bulkForm.control}
-                name="floor"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Floor</FormLabel>
+                  <FormField
+                    control={bulkForm.control}
+                    name="floor"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Floor</FormLabel>
                     <Select onValueChange={field.onChange} value={field.value}>
                       <FormControl>
                         <SelectTrigger data-testid="select-bulk-floor">
@@ -992,11 +998,53 @@ export default function RoomsPage() {
                   </FormItem>
                 )}
               />
+                </div>
+              </div>
+
+              {/* Shared Amenities Section */}
+              <div className="space-y-4">
+                <h4 className="text-sm font-semibold text-slate-900 border-b pb-2">Shared Amenities</h4>
+                
+                <FormField
+                  control={bulkForm.control}
+                  name="amenities"
+                  render={({ field }) => (
+                    <FormItem>
+                      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                        {AVAILABLE_AMENITIES.map((amenity) => (
+                          <div key={amenity} className="flex items-center space-x-2">
+                            <Checkbox
+                              id={`bulk-${amenity}`}
+                              checked={field.value?.includes(amenity)}
+                              onCheckedChange={(checked) => {
+                                const currentAmenities = field.value || [];
+                                if (checked) {
+                                  field.onChange([...currentAmenities, amenity]);
+                                } else {
+                                  field.onChange(currentAmenities.filter((a) => a !== amenity));
+                                }
+                              }}
+                              data-testid={`checkbox-bulk-amenity-${amenity.toLowerCase().replace(' ', '-')}`}
+                            />
+                            <label
+                              htmlFor={`bulk-${amenity}`}
+                              className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
+                            >
+                              {amenity}
+                            </label>
+                          </div>
+                        ))}
+                      </div>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
 
               {/* Room Configurations */}
               <div className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-lg font-medium">Room Configurations</h3>
+                <h4 className="text-sm font-semibold text-slate-900 border-b pb-2 flex items-center justify-between">
+                  Room Configurations
                   <Button
                     type="button"
                     variant="outline"
@@ -1009,6 +1057,7 @@ export default function RoomsPage() {
                           roomType: '',
                           count: 1,
                           monthlyRent: 0,
+                          dayRent: 0,
                           securityDeposit: 0,
                           electricityBillingType: 'meter_reading' as const,
                           electricityRatePerUnit: 0,
@@ -1023,7 +1072,7 @@ export default function RoomsPage() {
                     <Plus className="h-4 w-4 mr-2" />
                     Add Room Type
                   </Button>
-                </div>
+                </h4>
 
                 {bulkForm.watch('roomConfigurations')?.map((_, index) => (
                   <div key={index} className="border rounded-lg p-4 space-y-4">
@@ -1270,48 +1319,7 @@ export default function RoomsPage() {
                 ))}
               </div>
 
-              <FormField
-                control={bulkForm.control}
-                name="amenities"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Amenities</FormLabel>
-                    <div className="grid grid-cols-2 gap-2">
-                      {AVAILABLE_AMENITIES.map((amenity) => {
-                        const isChecked = field.value?.includes(amenity) || false;
-                        return (
-                          <div key={amenity} className="flex items-center space-x-2">
-                            <Checkbox
-                              id={`bulk-${amenity}`}
-                              checked={isChecked}
-                              onCheckedChange={(checked) => {
-                                const currentAmenities = field.value || [];
-                                if (checked) {
-                                  field.onChange([...currentAmenities, amenity]);
-                                } else {
-                                  field.onChange(currentAmenities.filter((a) => a !== amenity));
-                                }
-                              }}
-                              data-testid={`checkbox-bulk-amenity-${amenity.toLowerCase().replace(' ', '-')}`}
-                            />
-                            <label
-                              htmlFor={`bulk-${amenity}`}
-                              className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
-                            >
-                              {amenity}
-                            </label>
-                          </div>
-                        );
-                      })}
-                    </div>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-
-
-              <div className="flex justify-end space-x-2">
+              <div className="flex justify-end space-x-2 pt-4 border-t">
                 <Button
                   type="button"
                   variant="outline"
