@@ -125,6 +125,10 @@ export const bookings = pgTable("bookings", {
   advanceAmount: decimal("advance_amount", { precision: 10, scale: 2 }).default('0'),
   status: varchar("status", { length: 50 }).notNull().default('active'), // active, checkout_notice, checked_out
   noticeDate: date("notice_date"),
+  actualCheckoutDate: date("actual_checkout_date"),
+  refundAmount: decimal("refund_amount", { precision: 10, scale: 2 }).default('0'),
+  refundReason: text("refund_reason"),
+  isAdvanceDeducted: boolean("is_advance_deducted").default(false),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -470,6 +474,12 @@ export const insertBookingSchema = createInsertSchema(bookings)
         return /^[6-9]\d{9}$/.test(val);
       }, "Please enter a valid 10-digit mobile number starting with 6, 7, 8, or 9"),
   });
+
+// Checkout schema for processing guest checkout
+export const checkoutBookingSchema = z.object({
+  actualCheckoutDate: z.string().transform(val => new Date(val)),
+  refundReason: z.string().optional(),
+});
 
 export const insertPaymentSchema = createInsertSchema(payments).omit({
   id: true,

@@ -13,6 +13,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { CalendarDays, Plus, Search, LogIn, LogOut, Calendar, Upload } from "lucide-react";
 import { CheckInModal } from "@/components/modals/check-in-modal";
 import { GuestImportModal } from "@/components/modals/guest-import-modal";
+import { CheckoutModal } from "@/components/modals/checkout-modal";
+import { NoticeModal } from "@/components/modals/notice-modal";
 import { isUnauthorizedError } from "@/lib/authUtils";
 
 export default function Bookings() {
@@ -20,6 +22,9 @@ export default function Bookings() {
   const { isAuthenticated, isLoading } = useAuth();
   const [showCheckInModal, setShowCheckInModal] = useState(false);
   const [showImportModal, setShowImportModal] = useState(false);
+  const [showCheckoutModal, setShowCheckoutModal] = useState(false);
+  const [showNoticeModal, setShowNoticeModal] = useState(false);
+  const [selectedBooking, setSelectedBooking] = useState<any>(null);
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [propertyFilter, setPropertyFilter] = useState("all");
@@ -381,9 +386,41 @@ export default function Bookings() {
                             </Badge>
                           </TableCell>
                           <TableCell>
-                            <Button variant="outline" size="sm" data-testid={`button-view-booking-${booking.id}`}>
-                              View
-                            </Button>
+                            <div className="flex gap-2">
+                              {booking.status === 'active' && (
+                                <Button 
+                                  variant="outline" 
+                                  size="sm"
+                                  onClick={() => {
+                                    setSelectedBooking(booking);
+                                    setShowNoticeModal(true);
+                                  }}
+                                  data-testid={`button-notice-${booking.id}`}
+                                >
+                                  Give Notice
+                                </Button>
+                              )}
+                              {booking.status === 'checkout_notice' && (
+                                <Button 
+                                  variant="default" 
+                                  size="sm"
+                                  onClick={() => {
+                                    setSelectedBooking(booking);
+                                    setShowCheckoutModal(true);
+                                  }}
+                                  data-testid={`button-checkout-${booking.id}`}
+                                >
+                                  Checkout
+                                </Button>
+                              )}
+                              <Button 
+                                variant="outline" 
+                                size="sm" 
+                                data-testid={`button-view-booking-${booking.id}`}
+                              >
+                                View
+                              </Button>
+                            </div>
                           </TableCell>
                         </TableRow>
                         );
@@ -399,6 +436,16 @@ export default function Bookings() {
 
       <CheckInModal open={showCheckInModal} onOpenChange={setShowCheckInModal} />
       <GuestImportModal open={showImportModal} onOpenChange={setShowImportModal} />
+      <NoticeModal 
+        open={showNoticeModal} 
+        onOpenChange={setShowNoticeModal} 
+        booking={selectedBooking}
+      />
+      <CheckoutModal 
+        open={showCheckoutModal} 
+        onOpenChange={setShowCheckoutModal} 
+        booking={selectedBooking}
+      />
     </div>
   );
 }

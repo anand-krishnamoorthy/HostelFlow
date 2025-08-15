@@ -12,6 +12,7 @@ import {
   insertPaymentSchema,
   insertComplaintSchema,
   insertMeterReadingSchema,
+  checkoutBookingSchema,
   beds,
   bookings,
   rooms,
@@ -483,6 +484,116 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error updating booking:", error);
       res.status(400).json({ message: "Failed to update booking" });
+    }
+  });
+
+  // Checkout notice endpoint - guest gives 30-day notice
+  app.post('/api/bookings/:id/notice', isAuthenticated, async (req, res) => {
+    try {
+      const { noticeDate } = req.body;
+      const bookingId = req.params.id;
+      
+      const booking = await storage.updateBooking(bookingId, {
+        status: 'checkout_notice',
+        noticeDate: noticeDate
+      });
+      
+      res.json(booking);
+    } catch (error) {
+      console.error("Error updating booking notice:", error);
+      res.status(400).json({ message: "Failed to update notice" });
+    }
+  });
+
+  // Process checkout with refund calculation
+  app.post('/api/bookings/:id/checkout', isAuthenticated, async (req, res) => {
+    try {
+      const data = checkoutBookingSchema.parse(req.body);
+      const bookingId = req.params.id;
+      
+      const currentBooking = await storage.getBooking(bookingId);
+      if (!currentBooking) {
+        return res.status(404).json({ message: "Booking not found" });
+      }
+      
+      // Calculate refund based on 30-day notice policy
+      let refundAmount = parseFloat(currentBooking.securityDeposit);
+      let isAdvanceDeducted = false;
+      let refundReason = "Regular checkout - full refund";
+      
+      if (currentBooking.noticeDate) {
+        // Calculate days between notice and actual checkout
+        const noticeDays = Math.floor((data.actualCheckoutDate.getTime() - new Date(currentBooking.noticeDate).getTime()) / (1000 * 60 * 60 * 24));
+        
+        if (noticeDays < 30) {
+          // Less than 30 days notice - deduct advance
+          refundAmount = refundAmount - parseFloat(currentBooking.advanceAmount || '0');
+          isAdvanceDeducted = true;
+          refundReason = `Checkout within ${noticeDays} days of notice - advance deducted`;
+        }
+      } else {
+        // No notice given - deduct advance
+        refundAmount = refundAmount - parseFloat(currentBooking.advanceAmount || '0');
+        isAdvanceDeducted = true;
+        refundReason = "No checkout notice given - advance deducted";
+      }
+      
+      // Ensure refund is not negative
+      refundAmount = Math.max(0, refundAmount);
+      
+      // Use transaction to ensure atomicity
+      const result = await db.transaction(async (tx) => {
+        // Update booking with checkout details
+        const [updatedBooking] = await tx
+          .update(bookings)
+          .set({
+            status: 'checked_out',
+            actualCheckoutDate: data.actualCheckoutDate.toISOString().split('T')[0],
+            refundAmount: refundAmount.toString(),
+            refundReason: data.refundReason || refundReason,
+            isAdvanceDeducted,
+            updatedAt: new Date()
+          })
+          .where(eq(bookings.id, bookingId))
+          .returning();
+
+        // Release the bed
+        if (currentBooking.bedId) {
+          await tx
+            .update(beds)
+            .set({ isOccupied: false, updatedAt: new Date() })
+            .where(eq(beds.id, currentBooking.bedId));
+
+          // Update room occupancy count
+          const roomQuery = await tx.select().from(rooms).where(eq(rooms.id, currentBooking.roomId));
+          const room = roomQuery[0];
+          if (room && room.occupiedBeds > 0) {
+            await tx
+              .update(rooms)
+              .set({ 
+                occupiedBeds: room.occupiedBeds - 1,
+                updatedAt: new Date()
+              })
+              .where(eq(rooms.id, currentBooking.roomId));
+          }
+        }
+
+        return updatedBooking;
+      });
+      
+      res.json({
+        ...result,
+        refundCalculation: {
+          originalDeposit: parseFloat(currentBooking.securityDeposit),
+          advanceAmount: parseFloat(currentBooking.advanceAmount || '0'),
+          finalRefund: refundAmount,
+          isAdvanceDeducted,
+          refundReason
+        }
+      });
+    } catch (error) {
+      console.error("Error processing checkout:", error);
+      res.status(400).json({ message: "Failed to process checkout" });
     }
   });
 
