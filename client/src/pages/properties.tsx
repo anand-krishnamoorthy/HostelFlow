@@ -55,7 +55,7 @@ export default function Properties() {
   const { data: properties = [], isLoading: propertiesLoading } = useQuery<
     any[]
   >({
-    queryKey: ["/api/properties"],
+    queryKey: ["/api/properties/stats"],
     enabled: isAuthenticated,
   });
 
@@ -77,6 +77,7 @@ export default function Properties() {
       await apiRequest("POST", "/api/properties", data);
     },
     onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/properties/stats"] });
       queryClient.invalidateQueries({ queryKey: ["/api/properties"] });
       toast({
         title: "Success",
@@ -407,20 +408,30 @@ export default function Properties() {
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-between pt-4 border-t">
-                      <div className="flex items-center space-x-2">
-                        <Users className="h-4 w-4 text-green-600" />
-                        <span className="text-sm text-slate-600">
-                          0% occupied
+                    <div className="space-y-3 pt-4 border-t">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center space-x-2">
+                          <Users className="h-4 w-4 text-green-600" />
+                          <span className="text-sm text-slate-600">
+                            {property.occupancyRate || 0}% occupied
+                          </span>
+                        </div>
+                        <span className="text-xs text-slate-500">
+                          {property.occupiedBeds || 0}/{property.totalBeds || 0} beds
                         </span>
                       </div>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        data-testid={`button-view-property-${property.id}`}
-                      >
-                        View Details
-                      </Button>
+                      <div className="flex items-center justify-between">
+                        <span className="text-sm font-medium text-slate-700">
+                          Total Rent: ₹{property.totalRent || 0}
+                        </span>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          data-testid={`button-view-property-${property.id}`}
+                        >
+                          View Details
+                        </Button>
+                      </div>
                     </div>
                   </CardContent>
                 </Card>

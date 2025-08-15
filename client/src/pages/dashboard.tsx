@@ -171,6 +171,26 @@ export default function Dashboard() {
               <CardContent className="p-6">
                 <div className="flex items-center justify-between">
                   <div>
+                    <p className="text-slate-600 text-sm font-medium">Total Rent</p>
+                    <p className="text-3xl font-bold text-slate-900 mt-1" data-testid="text-total-rent">
+                      {statsLoading ? '...' : `₹${stats?.totalRent?.toLocaleString() || 0}`}
+                    </p>
+                  </div>
+                  <div className="w-12 h-12 bg-orange-100 rounded-lg flex items-center justify-center">
+                    <IndianRupee className="text-orange-600 text-xl" />
+                  </div>
+                </div>
+                <div className="mt-4 flex items-center text-sm">
+                  <span className="text-slate-500 font-medium">All properties</span>
+                  <span className="text-slate-600 ml-1">combined rent</span>
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardContent className="p-6">
+                <div className="flex items-center justify-between">
+                  <div>
                     <p className="text-slate-600 text-sm font-medium">Active Leads</p>
                     <p className="text-3xl font-bold text-slate-900 mt-1" data-testid="text-active-leads">
                       {statsLoading ? '...' : stats?.activeLeads || 0}

@@ -60,6 +60,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get('/api/properties/stats', isAuthenticated, async (req, res) => {
+    try {
+      const stats = await storage.getPropertyStats();
+      res.json(stats);
+    } catch (error) {
+      console.error("Error fetching property stats:", error);
+      res.status(500).json({ message: "Failed to fetch property stats" });
+    }
+  });
+
   app.get('/api/properties/:id', isAuthenticated, async (req, res) => {
     try {
       const property = await storage.getProperty(req.params.id);

@@ -460,18 +460,25 @@ export class DatabaseStorage implements IStorage {
     const [totalActiveLeads] = await db.select({ count: count() }).from(leads).where(eq(leads.status, 'contact'));
     const [pendingComplaints] = await db.select({ count: count() }).from(complaints).where(eq(complaints.status, 'open'));
     
-    // Calculate total beds and occupied beds
-    const roomStats = await db
+    // Calculate total beds based on actual bed records
+    const [totalBedsResult] = await db.select({ count: count() }).from(beds).where(eq(beds.isActive, true));
+    const totalBeds = totalBedsResult.count;
+    
+    // Calculate occupied beds based on active bookings
+    const [occupiedBedsResult] = await db.select({ count: count() }).from(bookings).where(eq(bookings.status, 'active'));
+    const occupiedBeds = occupiedBedsResult.count;
+    
+    const occupancyRate = totalBeds > 0 ? Math.round((occupiedBeds / totalBeds) * 100) : 0;
+
+    // Calculate total rent of all beds across all properties
+    const totalRentResult = await db
       .select({
-        totalBeds: sql<number>`sum(${rooms.totalBeds})`,
-        occupiedBeds: sql<number>`sum(${rooms.occupiedBeds})`,
+        totalRent: sql<number>`sum(${rooms.monthlyRent})`,
       })
       .from(rooms)
       .where(eq(rooms.isActive, true));
 
-    const totalBeds = roomStats[0]?.totalBeds || 0;
-    const occupiedBeds = roomStats[0]?.occupiedBeds || 0;
-    const occupancyRate = totalBeds > 0 ? Math.round((occupiedBeds / totalBeds) * 100) : 0;
+    const totalRent = totalRentResult[0]?.totalRent || 0;
 
     // Calculate monthly revenue (current month)
     const currentMonth = new Date().toISOString().slice(0, 7); // YYYY-MM
@@ -492,7 +499,64 @@ export class DatabaseStorage implements IStorage {
       pendingComplaints: pendingComplaints.count,
       totalBeds,
       occupiedBeds,
+      totalRent: Math.round(totalRent),
     };
+  }
+
+  // Get property statistics with occupancy and total rent
+  async getPropertyStats(): Promise<any[]> {
+    const propertiesData = await db.select().from(properties);
+    
+    const propertyStats = await Promise.all(propertiesData.map(async (property) => {
+      // Get total beds for this property
+      const [totalBedsResult] = await db
+        .select({ count: count() })
+        .from(beds)
+        .innerJoin(rooms, eq(beds.roomId, rooms.id))
+        .where(and(
+          eq(rooms.propertyId, property.id),
+          eq(beds.isActive, true)
+        ));
+      
+      const totalBeds = totalBedsResult.count;
+      
+      // Get occupied beds for this property (based on active bookings)
+      const [occupiedBedsResult] = await db
+        .select({ count: count() })
+        .from(bookings)
+        .innerJoin(beds, eq(bookings.bedId, beds.id))
+        .innerJoin(rooms, eq(beds.roomId, rooms.id))
+        .where(and(
+          eq(rooms.propertyId, property.id),
+          eq(bookings.status, 'active')
+        ));
+      
+      const occupiedBeds = occupiedBedsResult.count;
+      const occupancyRate = totalBeds > 0 ? Math.round((occupiedBeds / totalBeds) * 100) : 0;
+      
+      // Calculate total rent for this property (sum of all room rents)
+      const totalRentResult = await db
+        .select({
+          totalRent: sql<number>`sum(${rooms.monthlyRent})`,
+        })
+        .from(rooms)
+        .where(and(
+          eq(rooms.propertyId, property.id),
+          eq(rooms.isActive, true)
+        ));
+      
+      const totalRent = totalRentResult[0]?.totalRent || 0;
+      
+      return {
+        ...property,
+        totalBeds,
+        occupiedBeds,
+        occupancyRate,
+        totalRent: Math.round(totalRent),
+      };
+    }));
+    
+    return propertyStats;
   }
 
   // Invoice operations
