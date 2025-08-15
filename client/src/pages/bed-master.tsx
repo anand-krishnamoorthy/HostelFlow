@@ -371,20 +371,28 @@ export default function BedMasterPage() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Bed ID</TableHead>
+                <TableHead>Guest Name</TableHead>
                 <TableHead>Bed Number</TableHead>
                 <TableHead>Property</TableHead>
                 <TableHead>Room</TableHead>
                 <TableHead>Room Type</TableHead>
                 <TableHead>Status</TableHead>
-                <TableHead>Guest</TableHead>
+                <TableHead>Monthly Rent</TableHead>
                 <TableHead>Created</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {filteredBeds.map((bed) => (
                 <TableRow key={bed.id} data-testid={`row-bed-${bed.id}`}>
-                  <TableCell className="font-mono text-xs">{bed.id.slice(0, 8)}...</TableCell>
+                  <TableCell className="font-medium">
+                    {bed.isOccupied ? (
+                      <span className="text-sm font-medium text-blue-700 dark:text-blue-400">
+                        {bed.guestName || 'Guest (Name not available)'}
+                      </span>
+                    ) : (
+                      <span className="text-muted-foreground text-sm italic">Available</span>
+                    )}
+                  </TableCell>
                   <TableCell className="font-medium">{bed.bedNumber}</TableCell>
                   <TableCell>{bed.propertyName || 'Unknown'}</TableCell>
                   <TableCell>Room {bed.roomNumber || 'Unknown'}</TableCell>
@@ -394,12 +402,8 @@ export default function BedMasterPage() {
                     </Badge>
                   </TableCell>
                   <TableCell>{getBedStatusBadge(bed)}</TableCell>
-                  <TableCell>
-                    {bed.isOccupied ? (
-                      <span className="text-sm font-medium">{bed.guestName || 'Occupied'}</span>
-                    ) : (
-                      <span className="text-muted-foreground text-sm">-</span>
-                    )}
+                  <TableCell className="font-medium">
+                    {bed.monthlyRent ? `₹${parseInt(bed.monthlyRent).toLocaleString()}` : '-'}
                   </TableCell>
                   <TableCell className="text-sm text-muted-foreground">
                     {bed.createdAt ? new Date(bed.createdAt).toLocaleDateString() : '-'}
