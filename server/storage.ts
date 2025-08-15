@@ -409,6 +409,12 @@ export class DatabaseStorage implements IStorage {
       .orderBy(desc(invoices.createdAt));
   }
 
+  async getInvoicesByPhone(phone: string): Promise<Invoice[]> {
+    return db.select().from(invoices)
+      .where(eq(invoices.customerPhone, phone))
+      .orderBy(desc(invoices.createdAt));
+  }
+
   async getInvoiceById(id: string): Promise<Invoice | undefined> {
     const [invoice] = await db.select().from(invoices).where(eq(invoices.id, id));
     return invoice;

@@ -708,6 +708,31 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get('/api/invoices/by-phone/:phone', isAuthenticated, async (req, res) => {
+    try {
+      const { phone } = req.params;
+      
+      if (!phone || phone.length !== 10) {
+        return res.status(400).json({ message: 'Valid 10-digit phone number is required' });
+      }
+      
+      const invoices = await storage.getInvoicesByPhone(phone);
+      
+      // Include invoice items with each invoice for detailed breakdown
+      const invoicesWithItems = await Promise.all(
+        invoices.map(async (invoice: any) => {
+          const items = await storage.getInvoiceItems(invoice.id);
+          return { ...invoice, items };
+        })
+      );
+      
+      res.json(invoicesWithItems);
+    } catch (error) {
+      console.error('Error fetching invoices by phone:', error);
+      res.status(500).json({ message: 'Failed to fetch invoices by phone' });
+    }
+  });
+
   app.get('/api/invoices/:id', isAuthenticated, async (req, res) => {
     try {
       const { id } = req.params;

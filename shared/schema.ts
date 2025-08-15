@@ -139,6 +139,7 @@ export const bookings = pgTable("bookings", {
 export const payments = pgTable("payments", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   bookingId: varchar("booking_id").references(() => bookings.id).notNull(),
+  invoiceId: varchar("invoice_id").references(() => invoices.id), // Link to invoice when payment is against an invoice
   paymentType: varchar("payment_type", { length: 50 }).notNull(), // rent, deposit, advance, utility
   amount: decimal("amount", { precision: 10, scale: 2 }).notNull(),
   paymentDate: date("payment_date").notNull(),
@@ -368,6 +369,10 @@ export const paymentsRelations = relations(payments, ({ one }) => ({
   booking: one(bookings, {
     fields: [payments.bookingId],
     references: [bookings.id],
+  }),
+  invoice: one(invoices, {
+    fields: [payments.invoiceId],
+    references: [invoices.id],
   }),
   collector: one(users, {
     fields: [payments.collectedBy],
