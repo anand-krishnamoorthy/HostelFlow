@@ -149,6 +149,8 @@ export const payments = pgTable("payments", {
   invoiceId: varchar("invoice_id").references(() => invoices.id), // Link to invoice when payment is against an invoice
   paymentType: varchar("payment_type", { length: 50 }).notNull(), // rent, deposit, advance, utility
   amount: decimal("amount", { precision: 10, scale: 2 }).notNull(),
+  isPartPayment: boolean("is_part_payment").notNull().default(false), // Flag to indicate if this is a partial payment
+  remainingAmount: decimal("remaining_amount", { precision: 10, scale: 2 }).default('0'), // Amount still owed after this payment
   paymentDate: date("payment_date").notNull(),
   paymentMonth: varchar("payment_month", { length: 10 }), // YYYY-MM for rent payments
   paymentMethod: varchar("payment_method", { length: 50 }).notNull(), // cash, upi, bank_transfer, card

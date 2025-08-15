@@ -9,12 +9,13 @@ import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { insertPaymentSchema, type InsertPayment } from "@shared/schema";
 import { apiRequest } from "@/lib/queryClient";
 import { isUnauthorizedError } from "@/lib/authUtils";
-import { Search, FileText, User, IndianRupee } from "lucide-react";
+import { Search, FileText, User, IndianRupee, Calculator } from "lucide-react";
 import { z } from "zod";
 
 interface PaymentModalProps {
@@ -34,6 +35,7 @@ export function PaymentModal({ open, onOpenChange }: PaymentModalProps) {
   const queryClient = useQueryClient();
   const [searchPhone, setSearchPhone] = useState("");
   const [selectedInvoice, setSelectedInvoice] = useState<any>(null);
+  const [isPartPayment, setIsPartPayment] = useState(false);
 
   // Search form for phone number
   const searchForm = useForm({
@@ -56,6 +58,8 @@ export function PaymentModal({ open, onOpenChange }: PaymentModalProps) {
       invoiceId: "",
       paymentType: "rent",
       amount: "",
+      isPartPayment: false,
+      remainingAmount: "0",
       paymentDate: new Date().toISOString().split('T')[0],
       paymentMonth: new Date().toISOString().slice(0, 7),
       paymentMethod: "cash",
@@ -122,14 +126,36 @@ export function PaymentModal({ open, onOpenChange }: PaymentModalProps) {
       });
       return;
     }
-    createPaymentMutation.mutate(data);
+
+    // Calculate remaining amount if this is a part payment
+    const paymentAmount = parseFloat(data.amount) || 0;
+    const totalAmount = parseFloat(selectedInvoice.totalAmount) || 0;
+    const remainingAmount = isPartPayment ? Math.max(0, totalAmount - paymentAmount) : 0;
+
+    const paymentData = {
+      ...data,
+      isPartPayment,
+      remainingAmount: remainingAmount.toString(),
+    };
+
+    createPaymentMutation.mutate(paymentData);
   };
 
   const resetForm = () => {
     form.reset();
     setSearchPhone("");
     setSelectedInvoice(null);
+    setIsPartPayment(false);
     searchForm.reset();
+  };
+
+  // Calculate remaining amount when payment amount changes
+  const watchedAmount = form.watch("amount");
+  const calculateRemainingAmount = () => {
+    if (!selectedInvoice || !watchedAmount) return 0;
+    const paymentAmount = parseFloat(watchedAmount) || 0;
+    const totalAmount = parseFloat(selectedInvoice.totalAmount) || 0;
+    return Math.max(0, totalAmount - paymentAmount);
   };
 
   return (
@@ -252,21 +278,77 @@ export function PaymentModal({ open, onOpenChange }: PaymentModalProps) {
 
               <Form {...form}>
                 <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+                  {/* Part Payment Option */}
+                  <div className="bg-slate-50 rounded-lg p-4 space-y-4">
+                    <div className="flex items-center space-x-2">
+                      <Checkbox
+                        id="part-payment"
+                        checked={isPartPayment}
+                        onCheckedChange={(checked) => {
+                          setIsPartPayment(!!checked);
+                          if (!checked) {
+                            // Reset amount to full invoice amount when unchecking part payment
+                            form.setValue("amount", selectedInvoice.totalAmount.toString());
+                          }
+                        }}
+                        data-testid="checkbox-part-payment"
+                      />
+                      <label
+                        htmlFor="part-payment"
+                        className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 cursor-pointer"
+                      >
+                        This is a part payment (partial payment)
+                      </label>
+                    </div>
+
+                    {isPartPayment && (
+                      <div className="bg-blue-50 border border-blue-200 rounded p-3 space-y-2">
+                        <div className="flex items-center gap-2 text-blue-800">
+                          <Calculator className="h-4 w-4" />
+                          <span className="text-sm font-medium">Part Payment Calculation</span>
+                        </div>
+                        <div className="text-sm text-blue-700 space-y-1">
+                          <div className="flex justify-between">
+                            <span>Total Invoice Amount:</span>
+                            <span className="font-medium">₹{parseFloat(selectedInvoice.totalAmount).toLocaleString()}</span>
+                          </div>
+                          <div className="flex justify-between">
+                            <span>Payment Amount:</span>
+                            <span className="font-medium">₹{(parseFloat(watchedAmount) || 0).toLocaleString()}</span>
+                          </div>
+                          <div className="flex justify-between border-t border-blue-300 pt-1">
+                            <span className="font-medium">Remaining Amount:</span>
+                            <span className="font-bold text-red-600">₹{calculateRemainingAmount().toLocaleString()}</span>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <FormField
                       control={form.control}
                       name="amount"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel>Amount (₹)</FormLabel>
+                          <FormLabel>Amount (₹) *</FormLabel>
                           <FormControl>
                             <Input 
                               type="number" 
                               placeholder="0" 
+                              step="0.01"
+                              min="0.01"
+                              max={selectedInvoice?.totalAmount}
                               {...field} 
                               data-testid="input-payment-amount"
                             />
                           </FormControl>
+                          <p className="text-xs text-muted-foreground">
+                            {isPartPayment 
+                              ? `Enter partial amount (max: ₹${parseFloat(selectedInvoice.totalAmount).toLocaleString()})`
+                              : `Full amount: ₹${parseFloat(selectedInvoice.totalAmount).toLocaleString()}`
+                            }
+                          </p>
                           <FormMessage />
                         </FormItem>
                       )}

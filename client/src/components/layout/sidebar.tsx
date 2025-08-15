@@ -19,7 +19,8 @@ import {
   Zap,
   MessageSquare,
   BedDouble,
-  ArrowRightLeft
+  ArrowRightLeft,
+  Receipt
 } from "lucide-react";
 
 const navigationItems = [
@@ -78,8 +79,8 @@ const navigationItems = [
     badge: null,
   },
   {
-    title: "Payments",
-    icon: IndianRupee,
+    title: "Receipts",
+    icon: Receipt,
     href: "/payments",
     badge: null,
   },

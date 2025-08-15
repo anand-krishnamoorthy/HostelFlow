@@ -10,11 +10,11 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { IndianRupee, Plus, Search, CreditCard, Calendar, Receipt } from "lucide-react";
+import { IndianRupee, Plus, Search, CreditCard, Calendar, Receipt, PlusCircle } from "lucide-react";
 import { PaymentModal } from "@/components/modals/payment-modal";
 import { isUnauthorizedError } from "@/lib/authUtils";
 
-export default function Payments() {
+export default function Receipts() {
   const { toast } = useToast();
   const { isAuthenticated, isLoading } = useAuth();
   const [showPaymentModal, setShowPaymentModal] = useState(false);
@@ -106,13 +106,15 @@ export default function Payments() {
     <div>
       <main className="flex-1 overflow-y-auto">
         <Header 
-          title="Payment Management"
-          subtitle="Track rent collections, deposits, and all payment transactions"
+          title="Receipts Management"
+          subtitle="Track rent collections, deposits, part payments, and all payment transactions"
           action={
-            <Button onClick={() => setShowPaymentModal(true)} data-testid="button-collect-payment">
-              <Plus className="mr-2 h-4 w-4" />
-              Collect Payment
-            </Button>
+            <div className="flex gap-2">
+              <Button onClick={() => setShowPaymentModal(true)} data-testid="button-collect-payment">
+                <Plus className="mr-2 h-4 w-4" />
+                Collect Payment
+              </Button>
+            </div>
           }
         />
 
@@ -258,6 +260,7 @@ export default function Payments() {
                         <TableHead>Payment Date</TableHead>
                         <TableHead>Type</TableHead>
                         <TableHead>Amount</TableHead>
+                        <TableHead>Payment Status</TableHead>
                         <TableHead>Method</TableHead>
                         <TableHead>Booking ID</TableHead>
                         <TableHead>Month</TableHead>
@@ -280,6 +283,24 @@ export default function Payments() {
                             </TableCell>
                             <TableCell className="font-semibold text-green-600" data-testid={`text-payment-amount-${payment.id}`}>
                               ₹{parseFloat(payment.amount).toLocaleString()}
+                            </TableCell>
+                            <TableCell>
+                              {payment.isPartPayment ? (
+                                <div className="space-y-1">
+                                  <Badge variant="outline" className="text-orange-600 border-orange-300">
+                                    Part Payment
+                                  </Badge>
+                                  {payment.remainingAmount && parseFloat(payment.remainingAmount) > 0 && (
+                                    <div className="text-xs text-red-600">
+                                      Remaining: ₹{parseFloat(payment.remainingAmount).toLocaleString()}
+                                    </div>
+                                  )}
+                                </div>
+                              ) : (
+                                <Badge variant="default" className="text-green-600 bg-green-50 border-green-300">
+                                  Full Payment
+                                </Badge>
+                              )}
                             </TableCell>
                             <TableCell>
                               <div className="flex items-center gap-2">
