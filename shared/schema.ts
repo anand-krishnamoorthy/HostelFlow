@@ -59,6 +59,7 @@ export const rooms = pgTable("rooms", {
   propertyId: varchar("property_id").references(() => properties.id).notNull(),
   roomNumber: varchar("room_number", { length: 50 }).notNull(),
   roomType: varchar("room_type", { length: 50 }).notNull(), // single, double, triple, quad, quintuple
+  floor: varchar("floor", { length: 20 }).notNull().default('Ground'), // Ground, 1st Floor, 2nd Floor, etc.
   totalBeds: integer("total_beds").notNull(),
   occupiedBeds: integer("occupied_beds").notNull().default(0),
   monthlyRent: decimal("monthly_rent", { precision: 10, scale: 2 }).notNull(),

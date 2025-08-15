@@ -220,7 +220,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post('/api/rooms/bulk', isAuthenticated, async (req, res) => {
     try {
-      const { propertyId, roomConfigurations, amenities } = req.body;
+      const { propertyId, floor, roomConfigurations, amenities } = req.body;
       
       // Get property to generate room numbers
       const property = await storage.getProperty(propertyId);
@@ -237,7 +237,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         .from(rooms)
         .where(eq(rooms.propertyId, propertyId));
       
-      const startingRoomNumber = existingRooms.length + 1;
+      let startingRoomNumber = existingRooms.length + 1;
 
       // Auto-determine bed count based on room type
       const bedCounts = {
@@ -247,55 +247,65 @@ export async function registerRoutes(app: Express): Promise<Server> {
         'quad': 4,
         'quintuple': 5
       };
-      const totalBeds = bedCounts[roomType as keyof typeof bedCounts] || 1;
 
       const createdRooms: any[] = [];
+      let totalRoomsCreated = 0;
+      let totalBedsCreated = 0;
 
       // Use transaction to create all rooms and beds
       await db.transaction(async (tx) => {
-        for (let i = 0; i < numberOfRooms; i++) {
-          const roomNumber = `${propertyPrefix}R${startingRoomNumber + i}`;
-          
-          // Create room
-          const roomData = {
-            propertyId,
-            roomNumber,
-            roomType,
-            totalBeds,
-            monthlyRent: monthlyRent.toString(),
-            securityDeposit: securityDeposit.toString(),
-            amenities: amenities || [],
-            electricityIncluded: electricityIncluded || false,
-            electricityRatePerUnit: electricityRatePerUnit?.toString() || "0",
-            occupiedBeds: 0,
-            isActive: true,
-          };
+        for (const config of roomConfigurations) {
+          const { roomType, count, monthlyRent, securityDeposit, electricityIncluded, electricityRatePerUnit } = config;
+          const totalBeds = bedCounts[roomType as keyof typeof bedCounts] || 1;
 
-          const [newRoom] = await tx.insert(rooms).values(roomData).returning();
-          createdRooms.push(newRoom);
+          for (let i = 0; i < count; i++) {
+            const roomNumber = `${propertyPrefix}R${startingRoomNumber}`;
+            startingRoomNumber++;
+            
+            // Create room
+            const roomData = {
+              propertyId,
+              roomNumber,
+              roomType,
+              floor: floor || 'Ground',
+              totalBeds,
+              monthlyRent: monthlyRent.toString(),
+              securityDeposit: securityDeposit.toString(),
+              amenities: amenities || [],
+              electricityIncluded: electricityIncluded || false,
+              electricityRatePerUnit: electricityRatePerUnit?.toString() || "0",
+              occupiedBeds: 0,
+              isActive: true,
+            };
 
-          // Create beds for the room
-          const bedPromises = [];
-          for (let j = 1; j <= totalBeds; j++) {
-            const bedNumber = `B${j}`;
-            bedPromises.push(
-              tx.insert(beds).values({
-                roomId: newRoom.id,
-                bedNumber,
-                isOccupied: false,
-                isActive: true,
-              })
-            );
+            const [newRoom] = await tx.insert(rooms).values(roomData).returning();
+            createdRooms.push(newRoom);
+            totalRoomsCreated++;
+
+            // Create beds for the room
+            const bedPromises = [];
+            for (let j = 1; j <= totalBeds; j++) {
+              const bedNumber = `B${j}`;
+              bedPromises.push(
+                tx.insert(beds).values({
+                  roomId: newRoom.id,
+                  bedNumber,
+                  isOccupied: false,
+                  isActive: true,
+                })
+              );
+              totalBedsCreated++;
+            }
+            
+            await Promise.all(bedPromises);
           }
-          
-          await Promise.all(bedPromises);
         }
       });
 
       res.status(201).json({
-        message: `Successfully created ${numberOfRooms} rooms with ${numberOfRooms * totalBeds} beds`,
-        roomsCreated: numberOfRooms,
-        bedsCreated: numberOfRooms * totalBeds,
+        message: `Successfully created ${totalRoomsCreated} rooms with ${totalBedsCreated} beds`,
+        roomsCreated: totalRoomsCreated,
+        bedsCreated: totalBedsCreated,
         rooms: createdRooms
       });
     } catch (error) {

@@ -47,6 +47,7 @@ import type { Room, InsertRoom, Property } from '@shared/schema';
 const formSchema = z.object({
   roomNumber: z.string().min(1, "Room number is required"),
   roomType: z.string().min(1, "Room type is required"),
+  floor: z.string().min(1, "Floor is required"),
   totalBeds: z.number().min(1, "Must have at least 1 bed").max(5, "Maximum 5 beds allowed"),
   monthlyRent: z.number().min(0, "Rent must be positive"),
   securityDeposit: z.number().min(0, "Security deposit must be positive"),
@@ -58,6 +59,7 @@ const formSchema = z.object({
 
 const bulkFormSchema = z.object({
   propertyId: z.string().min(1, "Property is required"),
+  floor: z.string().min(1, "Floor is required"),
   roomConfigurations: z.array(z.object({
     roomType: z.string().min(1, "Room type is required"),
     count: z.number().min(1, "Count must be at least 1").max(20, "Cannot create more than 20 rooms of same type at once"),
@@ -68,6 +70,16 @@ const bulkFormSchema = z.object({
   })).min(1, "At least one room configuration is required"),
   amenities: z.array(z.string()).default([]),
 });
+
+const FLOOR_OPTIONS = [
+  "Ground",
+  "1st Floor",
+  "2nd Floor", 
+  "3rd Floor",
+  "4th Floor",
+  "5th Floor",
+  "6th Floor"
+];
 
 const AVAILABLE_AMENITIES = [
   "Airconditioner",
@@ -108,6 +120,7 @@ export default function RoomsPage() {
     defaultValues: {
       roomNumber: '',
       roomType: '',
+      floor: 'Ground',
       totalBeds: 1,
       monthlyRent: 0,
       securityDeposit: 0,
@@ -124,6 +137,7 @@ export default function RoomsPage() {
     defaultValues: {
       roomNumber: '',
       roomType: '',
+      floor: 'Ground',
       totalBeds: 1,
       monthlyRent: 0,
       securityDeposit: 0,
@@ -139,6 +153,7 @@ export default function RoomsPage() {
     resolver: zodResolver(bulkFormSchema),
     defaultValues: {
       propertyId: '',
+      floor: 'Ground',
       roomConfigurations: [
         {
           roomType: '',
@@ -559,6 +574,31 @@ export default function RoomsPage() {
 
                 <FormField
                   control={form.control}
+                  name="floor"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Floor</FormLabel>
+                      <Select onValueChange={field.onChange} defaultValue={field.value}>
+                        <FormControl>
+                          <SelectTrigger data-testid="select-floor">
+                            <SelectValue placeholder="Select floor" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          {FLOOR_OPTIONS.map((floor) => (
+                            <SelectItem key={floor} value={floor}>
+                              {floor}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
                   name="totalBeds"
                   render={({ field }) => (
                     <FormItem>
@@ -768,6 +808,34 @@ export default function RoomsPage() {
                     </Select>
                     <p className="text-xs text-gray-600">
                       Room numbers will be auto-generated (e.g., ABCR1, ABCR2, etc.)
+                    </p>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={bulkForm.control}
+                name="floor"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Floor</FormLabel>
+                    <Select onValueChange={field.onChange} value={field.value}>
+                      <FormControl>
+                        <SelectTrigger data-testid="select-bulk-floor">
+                          <SelectValue placeholder="Select floor" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {FLOOR_OPTIONS.map((floor) => (
+                          <SelectItem key={floor} value={floor}>
+                            {floor}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <p className="text-xs text-gray-600">
+                      All rooms will be created on this floor
                     </p>
                     <FormMessage />
                   </FormItem>
@@ -1043,6 +1111,7 @@ export default function RoomsPage() {
                 <TableHead>Room Number</TableHead>
                 <TableHead>Property</TableHead>
                 <TableHead>Type</TableHead>
+                <TableHead>Floor</TableHead>
                 <TableHead>Occupancy</TableHead>
                 <TableHead>Amenities</TableHead>
                 <TableHead>Monthly Rent</TableHead>
@@ -1059,6 +1128,7 @@ export default function RoomsPage() {
                     <TableCell className="font-medium">{room.roomNumber}</TableCell>
                     <TableCell>{property?.name || 'Unknown Property'}</TableCell>
                     <TableCell>{getRoomTypeLabel(room.roomType)}</TableCell>
+                    <TableCell>{room.floor || 'Ground'}</TableCell>
                     <TableCell>
                       <div className="flex items-center gap-2">
                         <div className={`w-3 h-3 rounded-full ${getOccupancyColor(room.occupiedBeds, room.totalBeds)}`} />
