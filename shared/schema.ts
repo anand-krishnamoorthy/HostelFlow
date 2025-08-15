@@ -66,6 +66,8 @@ export const rooms = pgTable("rooms", {
   electricityIncluded: boolean("electricity_included").notNull().default(false), // Whether electricity charges should be auto-calculated
   electricityRatePerUnit: decimal("electricity_rate_per_unit", { precision: 10, scale: 2 }).default('0'), // Rate per kWh unit
   ebIncludedInRent: boolean("eb_included_in_rent").notNull().default(false), // Whether electricity bill is included in rent (no separate EB charging)
+  electricityBillingType: varchar("electricity_billing_type", { length: 30 }).notNull().default('meter_reading'), // 'meter_reading', 'room_rate', 'included_in_rent', 'bimonthly_fixed'
+  bimonthlyCharges: decimal("bimonthly_charges", { precision: 10, scale: 2 }).default('0'), // Fixed bimonthly electricity charges
   isActive: boolean("is_active").notNull().default(true),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),

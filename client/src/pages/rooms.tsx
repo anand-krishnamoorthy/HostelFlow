@@ -37,6 +37,7 @@ import {
 import { Plus, Bed, Users, DollarSign, Home, Zap, Edit, ToggleLeft, ToggleRight, X } from 'lucide-react';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Switch } from '@/components/ui/switch';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -53,8 +54,11 @@ const formSchema = z.object({
   securityDeposit: z.number().min(0, "Security deposit must be positive"),
   propertyId: z.string().min(1, "Property is required"),
   amenities: z.array(z.string()).default([]),
-  electricityIncluded: z.boolean().default(false),
+  electricityBillingType: z.enum(['meter_reading', 'room_rate', 'included_in_rent', 'bimonthly_fixed']).default('meter_reading'),
   electricityRatePerUnit: z.number().min(0, "Rate must be positive").default(0),
+  bimonthlyCharges: z.number().min(0, "Charges must be positive").default(0),
+  // Keep legacy fields for backward compatibility
+  electricityIncluded: z.boolean().default(false),
   ebIncludedInRent: z.boolean().default(false),
 });
 
@@ -66,8 +70,10 @@ const bulkFormSchema = z.object({
     count: z.number().min(1, "Count must be at least 1").max(20, "Cannot create more than 20 rooms of same type at once"),
     monthlyRent: z.number().min(0, "Monthly rent must be non-negative"),
     securityDeposit: z.number().min(0, "Security deposit must be non-negative"),
-    electricityIncluded: z.boolean().default(false),
+    electricityBillingType: z.enum(['meter_reading', 'room_rate', 'included_in_rent', 'bimonthly_fixed']).default('meter_reading'),
     electricityRatePerUnit: z.number().min(0, "Electricity rate must be non-negative").default(0),
+    bimonthlyCharges: z.number().min(0, "Charges must be non-negative").default(0),
+    electricityIncluded: z.boolean().default(false),
     ebIncludedInRent: z.boolean().default(false),
   })).min(1, "At least one room configuration is required"),
   amenities: z.array(z.string()).default([]),
@@ -128,8 +134,10 @@ export default function RoomsPage() {
       securityDeposit: 0,
       propertyId: '',
       amenities: [],
-      electricityIncluded: false,
+      electricityBillingType: 'meter_reading' as const,
       electricityRatePerUnit: 0,
+      bimonthlyCharges: 0,
+      electricityIncluded: false,
       ebIncludedInRent: false,
     },
   });
@@ -146,8 +154,10 @@ export default function RoomsPage() {
       securityDeposit: 0,
       propertyId: '',
       amenities: [],
-      electricityIncluded: false,
+      electricityBillingType: 'meter_reading' as const,
       electricityRatePerUnit: 0,
+      bimonthlyCharges: 0,
+      electricityIncluded: false,
       ebIncludedInRent: false,
     },
   });
@@ -164,8 +174,10 @@ export default function RoomsPage() {
           count: 1,
           monthlyRent: 0,
           securityDeposit: 0,
-          electricityIncluded: false,
+          electricityBillingType: 'meter_reading' as const,
           electricityRatePerUnit: 0,
+          bimonthlyCharges: 0,
+          electricityIncluded: false,
           ebIncludedInRent: false,
         }
       ],
@@ -180,6 +192,7 @@ export default function RoomsPage() {
         monthlyRent: data.monthlyRent.toString(),
         securityDeposit: data.securityDeposit.toString(),
         electricityRatePerUnit: data.electricityRatePerUnit.toString(),
+        bimonthlyCharges: data.bimonthlyCharges.toString(),
         occupiedBeds: 0,
         isActive: true,
       };
@@ -231,6 +244,7 @@ export default function RoomsPage() {
         monthlyRent: data.monthlyRent.toString(),
         securityDeposit: data.securityDeposit.toString(),
         electricityRatePerUnit: data.electricityRatePerUnit.toString(),
+        bimonthlyCharges: data.bimonthlyCharges.toString(),
       };
       await apiRequest('PATCH', `/api/rooms/${editingRoomId}`, roomData);
     },
@@ -272,8 +286,11 @@ export default function RoomsPage() {
             count: 1,
             monthlyRent: 0,
             securityDeposit: 0,
-            electricityIncluded: false,
+            electricityBillingType: 'meter_reading' as const,
             electricityRatePerUnit: 0,
+            bimonthlyCharges: 0,
+            electricityIncluded: false,
+            ebIncludedInRent: false,
           }
         ],
         amenities: [],
@@ -305,9 +322,11 @@ export default function RoomsPage() {
         securityDeposit: parseFloat((editingRoom as any).securityDeposit) || 0,
         propertyId: (editingRoom as any).propertyId,
         amenities: (editingRoom as any).amenities || [],
+        electricityBillingType: (editingRoom as any).electricityBillingType || 'meter_reading',
+        electricityRatePerUnit: parseFloat((editingRoom as any).electricityRatePerUnit) || 0,
+        bimonthlyCharges: parseFloat((editingRoom as any).bimonthlyCharges) || 0,
         electricityIncluded: (editingRoom as any).electricityIncluded || false,
         ebIncludedInRent: (editingRoom as any).ebIncludedInRent || false,
-        electricityRatePerUnit: parseFloat((editingRoom as any).electricityRatePerUnit) || 0,
       });
     }
   }, [editingRoom, editForm]);
@@ -712,74 +731,110 @@ export default function RoomsPage() {
                   
                   <FormField
                     control={form.control}
-                    name="electricityIncluded"
+                    name="electricityBillingType"
                     render={({ field }) => (
-                      <FormItem className="flex items-center justify-between space-y-0">
-                        <div className="space-y-1">
-                          <FormLabel className="text-sm font-medium">Use room electricity rate</FormLabel>
-                          <p className="text-xs text-gray-600">
-                            Override meter reading rate with room-specific rate for billing
-                          </p>
-                        </div>
+                      <FormItem className="space-y-3">
+                        <FormLabel>Choose electricity billing method</FormLabel>
                         <FormControl>
-                          <Switch
-                            checked={field.value}
-                            onCheckedChange={field.onChange}
-                            data-testid="switch-electricity-included"
-                          />
+                          <RadioGroup
+                            onValueChange={field.onChange}
+                            value={field.value}
+                            className="flex flex-col space-y-2"
+                            data-testid="radio-electricity-billing"
+                          >
+                            <div className="flex items-center space-x-2">
+                              <RadioGroupItem value="meter_reading" id="meter_reading" />
+                              <label htmlFor="meter_reading" className="text-sm font-medium cursor-pointer">
+                                Use meter reading rate
+                              </label>
+                            </div>
+                            <p className="text-xs text-gray-600 ml-6">Standard billing based on actual consumption from meter readings</p>
+                            
+                            <div className="flex items-center space-x-2">
+                              <RadioGroupItem value="room_rate" id="room_rate" />
+                              <label htmlFor="room_rate" className="text-sm font-medium cursor-pointer">
+                                Use room-specific rate
+                              </label>
+                            </div>
+                            <p className="text-xs text-gray-600 ml-6">Override meter reading rate with custom room rate</p>
+                            
+                            <div className="flex items-center space-x-2">
+                              <RadioGroupItem value="included_in_rent" id="included_in_rent" />
+                              <label htmlFor="included_in_rent" className="text-sm font-medium cursor-pointer">
+                                EB included in rent
+                              </label>
+                            </div>
+                            <p className="text-xs text-gray-600 ml-6">No separate electricity billing - included in monthly rent</p>
+                            
+                            <div className="flex items-center space-x-2">
+                              <RadioGroupItem value="bimonthly_fixed" id="bimonthly_fixed" />
+                              <label htmlFor="bimonthly_fixed" className="text-sm font-medium cursor-pointer">
+                                Fixed bimonthly charges
+                              </label>
+                            </div>
+                            <p className="text-xs text-gray-600 ml-6">Calculate EB based on fixed bimonthly amount</p>
+                          </RadioGroup>
                         </FormControl>
                         <FormMessage />
                       </FormItem>
                     )}
                   />
 
-                  <FormField
-                    control={form.control}
-                    name="electricityRatePerUnit"
-                    render={({ field }) => (
-                      <FormItem className={`transition-opacity duration-200 ${!form.watch('electricityIncluded') ? 'opacity-50' : ''}`}>
-                        <FormLabel>Electricity Rate per Unit (₹/kWh)</FormLabel>
-                        <FormControl>
-                          <Input
-                            {...field}
-                            type="number"
-                            min="0"
-                            step="0.5"
-                            disabled={!form.watch('electricityIncluded')}
-                            onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
-                            data-testid="input-electricity-rate"
-                            placeholder="e.g., 8.5"
-                          />
-                        </FormControl>
-                        <p className="text-xs text-gray-600">
-                          Rate to override meter reading rate for this room's billing
-                        </p>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  
-                  <FormField
-                    control={form.control}
-                    name="ebIncludedInRent"
-                    render={({ field }) => (
-                      <FormItem className="flex items-center justify-between space-y-0">
-                        <div className="space-y-1">
-                          <FormLabel className="text-sm font-medium">EB Included in Rent</FormLabel>
+                  {/* Room Rate Input */}
+                  {form.watch('electricityBillingType') === 'room_rate' && (
+                    <FormField
+                      control={form.control}
+                      name="electricityRatePerUnit"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Electricity Rate per Unit (₹/kWh)</FormLabel>
+                          <FormControl>
+                            <Input
+                              {...field}
+                              type="number"
+                              min="0"
+                              step="0.5"
+                              onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
+                              data-testid="input-electricity-rate"
+                              placeholder="e.g., 8.5"
+                            />
+                          </FormControl>
                           <p className="text-xs text-gray-600">
-                            No electricity charges will be billed separately for this room
+                            Custom rate to override meter reading rate for this room's billing
                           </p>
-                        </div>
-                        <FormControl>
-                          <Switch
-                            checked={field.value}
-                            onCheckedChange={field.onChange}
-                            data-testid="switch-eb-included"
-                          />
-                        </FormControl>
-                      </FormItem>
-                    )}
-                  />
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  )}
+
+                  {/* Bimonthly Charges Input */}
+                  {form.watch('electricityBillingType') === 'bimonthly_fixed' && (
+                    <FormField
+                      control={form.control}
+                      name="bimonthlyCharges"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Fixed Bimonthly EB Charges (₹)</FormLabel>
+                          <FormControl>
+                            <Input
+                              {...field}
+                              type="number"
+                              min="0"
+                              step="0.01"
+                              onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
+                              data-testid="input-bimonthly-charges"
+                              placeholder="e.g., 1200"
+                            />
+                          </FormControl>
+                          <p className="text-xs text-gray-600">
+                            Fixed amount charged every two months for electricity
+                          </p>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  )}
                 </div>
 
                 <div className="flex justify-end space-x-2">
@@ -888,8 +943,10 @@ export default function RoomsPage() {
                           count: 1,
                           monthlyRent: 0,
                           securityDeposit: 0,
-                          electricityIncluded: false,
+                          electricityBillingType: 'meter_reading' as const,
                           electricityRatePerUnit: 0,
+                          bimonthlyCharges: 0,
+                          electricityIncluded: false,
                           ebIncludedInRent: false,
                         }
                       ]);
@@ -1469,6 +1526,7 @@ export default function RoomsPage() {
                 )}
               />
 
+              {/* Electricity Configuration */}
               <div className="border rounded-lg p-4 space-y-4">
                 <div className="flex items-center gap-2">
                   <Zap className="h-4 w-4 text-orange-600" />
@@ -1477,74 +1535,110 @@ export default function RoomsPage() {
                 
                 <FormField
                   control={editForm.control}
-                  name="electricityIncluded"
+                  name="electricityBillingType"
                   render={({ field }) => (
-                    <FormItem className="flex items-center justify-between space-y-0">
-                      <div className="space-y-1">
-                        <FormLabel className="text-sm font-medium">Use room electricity rate</FormLabel>
-                        <p className="text-xs text-gray-600">
-                          Override meter reading rate with room-specific rate for billing
-                        </p>
-                      </div>
+                    <FormItem className="space-y-3">
+                      <FormLabel>Choose electricity billing method</FormLabel>
                       <FormControl>
-                        <Switch
-                          checked={field.value}
-                          onCheckedChange={field.onChange}
-                          data-testid="switch-edit-electricity-included"
-                        />
+                        <RadioGroup
+                          onValueChange={field.onChange}
+                          value={field.value}
+                          className="flex flex-col space-y-2"
+                          data-testid="radio-edit-electricity-billing"
+                        >
+                          <div className="flex items-center space-x-2">
+                            <RadioGroupItem value="meter_reading" id="edit_meter_reading" />
+                            <label htmlFor="edit_meter_reading" className="text-sm font-medium cursor-pointer">
+                              Use meter reading rate
+                            </label>
+                          </div>
+                          <p className="text-xs text-gray-600 ml-6">Standard billing based on actual consumption from meter readings</p>
+                          
+                          <div className="flex items-center space-x-2">
+                            <RadioGroupItem value="room_rate" id="edit_room_rate" />
+                            <label htmlFor="edit_room_rate" className="text-sm font-medium cursor-pointer">
+                              Use room-specific rate
+                            </label>
+                          </div>
+                          <p className="text-xs text-gray-600 ml-6">Override meter reading rate with custom room rate</p>
+                          
+                          <div className="flex items-center space-x-2">
+                            <RadioGroupItem value="included_in_rent" id="edit_included_in_rent" />
+                            <label htmlFor="edit_included_in_rent" className="text-sm font-medium cursor-pointer">
+                              EB included in rent
+                            </label>
+                          </div>
+                          <p className="text-xs text-gray-600 ml-6">No separate electricity billing - included in monthly rent</p>
+                          
+                          <div className="flex items-center space-x-2">
+                            <RadioGroupItem value="bimonthly_fixed" id="edit_bimonthly_fixed" />
+                            <label htmlFor="edit_bimonthly_fixed" className="text-sm font-medium cursor-pointer">
+                              Fixed bimonthly charges
+                            </label>
+                          </div>
+                          <p className="text-xs text-gray-600 ml-6">Calculate EB based on fixed bimonthly amount</p>
+                        </RadioGroup>
                       </FormControl>
                       <FormMessage />
                     </FormItem>
                   )}
                 />
 
-                <FormField
-                  control={editForm.control}
-                  name="electricityRatePerUnit"
-                  render={({ field }) => (
-                    <FormItem className={`transition-opacity duration-200 ${!editForm.watch('electricityIncluded') ? 'opacity-50' : ''}`}>
-                      <FormLabel>Electricity Rate per Unit (₹/kWh)</FormLabel>
-                      <FormControl>
-                        <Input
-                          {...field}
-                          type="number"
-                          min="0"
-                          step="0.5"
-                          disabled={!editForm.watch('electricityIncluded')}
-                          onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
-                          data-testid="input-edit-electricity-rate"
-                          placeholder="e.g., 8.5"
-                        />
-                      </FormControl>
-                      <p className="text-xs text-gray-600">
-                        Rate to override meter reading rate for this room's billing
-                      </p>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                
-                <FormField
-                  control={editForm.control}
-                  name="ebIncludedInRent"
-                  render={({ field }) => (
-                    <FormItem className="flex items-center justify-between space-y-0">
-                      <div className="space-y-1">
-                        <FormLabel className="text-sm font-medium">EB Included in Rent</FormLabel>
+                {/* Room Rate Input */}
+                {editForm.watch('electricityBillingType') === 'room_rate' && (
+                  <FormField
+                    control={editForm.control}
+                    name="electricityRatePerUnit"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Electricity Rate per Unit (₹/kWh)</FormLabel>
+                        <FormControl>
+                          <Input
+                            {...field}
+                            type="number"
+                            min="0"
+                            step="0.5"
+                            onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
+                            data-testid="input-edit-electricity-rate"
+                            placeholder="e.g., 8.5"
+                          />
+                        </FormControl>
                         <p className="text-xs text-gray-600">
-                          No electricity charges will be billed separately for this room
+                          Custom rate to override meter reading rate for this room's billing
                         </p>
-                      </div>
-                      <FormControl>
-                        <Switch
-                          checked={field.value}
-                          onCheckedChange={field.onChange}
-                          data-testid="switch-edit-eb-included"
-                        />
-                      </FormControl>
-                    </FormItem>
-                  )}
-                />
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                )}
+
+                {/* Bimonthly Charges Input */}
+                {editForm.watch('electricityBillingType') === 'bimonthly_fixed' && (
+                  <FormField
+                    control={editForm.control}
+                    name="bimonthlyCharges"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Fixed Bimonthly EB Charges (₹)</FormLabel>
+                        <FormControl>
+                          <Input
+                            {...field}
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
+                            data-testid="input-edit-bimonthly-charges"
+                            placeholder="e.g., 1200"
+                          />
+                        </FormControl>
+                        <p className="text-xs text-gray-600">
+                          Fixed amount charged every two months for electricity
+                        </p>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                )}
               </div>
 
               <div className="flex justify-end space-x-2">
