@@ -47,8 +47,6 @@ export const properties = pgTable("properties", {
   state: varchar("state", { length: 100 }).notNull(),
   pincode: varchar("pincode", { length: 10 }).notNull(),
   managerId: varchar("manager_id").references(() => users.id),
-  totalRooms: integer("total_rooms").notNull().default(0),
-  totalBeds: integer("total_beds").notNull().default(0),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });

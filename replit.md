@@ -86,3 +86,6 @@ Preferred communication style: Simple, everyday language.
 - **Enhanced Lead Management**: Fixed duplicate phone number validation with database constraints, race condition prevention, and proper "No specific property" handling
 - **Contact Information Enhancement**: Added alternate contact fields to booking form with comprehensive phone number validation for all contact types
 - **Data Integrity Improvements**: Implemented multi-layer duplicate prevention including client-side validation, server-side checks, and database constraints
+- **Floor Management**: Added floor field to room management with Ground to 6th Floor options across all room operations (create, edit, bulk create, display)
+- **Accurate Analytics**: Fixed dashboard occupancy calculations using actual active bookings instead of unreliable counters, added total rent and vacant rent metrics
+- **Property Master Optimization**: Removed static totalRooms and totalBeds fields from properties table, now calculated dynamically from actual bed master data for accuracy

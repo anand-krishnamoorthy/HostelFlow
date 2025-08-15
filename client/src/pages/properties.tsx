@@ -67,8 +67,6 @@ export default function Properties() {
       city: "",
       state: "",
       pincode: "",
-      totalRooms: 0,
-      totalBeds: 0,
     },
   });
 
@@ -240,50 +238,7 @@ export default function Properties() {
                           </FormItem>
                         )}
                       />
-                      <FormField
-                        control={form.control}
-                        name="totalRooms"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Total Rooms</FormLabel>
-                            <FormControl>
-                              <Input
-                                type="number"
-                                placeholder="20"
-                                {...field}
-                                onChange={(e) =>
-                                  field.onChange(parseInt(e.target.value) || 0)
-                                }
-                                data-testid="input-total-rooms"
-                              />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
                     </div>
-
-                    <FormField
-                      control={form.control}
-                      name="totalBeds"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Total Beds</FormLabel>
-                          <FormControl>
-                            <Input
-                              type="number"
-                              placeholder="50"
-                              {...field}
-                              onChange={(e) =>
-                                field.onChange(parseInt(e.target.value) || 0)
-                              }
-                              data-testid="input-total-beds"
-                            />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
 
                     <div className="flex justify-end space-x-3 pt-6 border-t">
                       <Button
