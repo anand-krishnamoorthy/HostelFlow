@@ -362,113 +362,65 @@ export default function BedMasterPage() {
         </div>
       </div>
 
-      {/* Beds Grid View */}
-      <div className="space-y-6">
-        <div className="flex justify-between items-center">
-          <h2 className="text-xl font-semibold">Bed Overview ({filteredBeds.length} beds)</h2>
-        </div>
-
-        {/* Group beds by property */}
-        {properties.map((property) => {
-          const propertyBeds = filteredBeds.filter(bed => bed.propertyId === property.id);
-          if (propertyBeds.length === 0) return null;
-
-          return (
-            <Card key={property.id} className="overflow-hidden">
-              <CardHeader className="bg-gray-50 dark:bg-gray-800 border-b">
-                <CardTitle className="flex items-center gap-2">
-                  <Building className="h-5 w-5" />
-                  {property.name}
-                  <Badge variant="secondary" className="ml-auto">
-                    {propertyBeds.length} beds
-                  </Badge>
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="p-6">
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-                  {propertyBeds.map((bed) => (
-                    <Card 
-                      key={bed.id} 
-                      className={`relative transition-all duration-200 hover:shadow-md ${
-                        bed.isOccupied 
-                          ? 'border-blue-200 bg-blue-50 dark:border-blue-800 dark:bg-blue-950/30' 
-                          : 'border-green-200 bg-green-50 dark:border-green-800 dark:bg-green-950/30'
-                      }`}
-                      data-testid={`card-bed-${bed.id}`}
-                    >
-                      <CardContent className="p-4">
-                        {/* Status indicator */}
-                        <div className="flex items-center justify-between mb-3">
-                          <Badge 
-                            variant={bed.isOccupied ? "default" : "secondary"}
-                            className={bed.isOccupied ? "bg-blue-600" : "bg-green-600"}
-                          >
-                            {bed.isOccupied ? "Occupied" : "Available"}
-                          </Badge>
-                          <Bed className={`h-4 w-4 ${bed.isOccupied ? 'text-blue-600' : 'text-green-600'}`} />
-                        </div>
-
-                        {/* Guest Name - Main Focus */}
-                        <div className="mb-3">
-                          <h3 className="font-bold text-lg leading-tight">
-                            {bed.isOccupied ? (
-                              <span className="text-blue-700 dark:text-blue-400">
-                                {bed.guestName || 'Guest Name Not Available'}
-                              </span>
-                            ) : (
-                              <span className="text-green-700 dark:text-green-400">
-                                Available for Booking
-                              </span>
-                            )}
-                          </h3>
-                        </div>
-
-                        {/* Bed Details */}
-                        <div className="space-y-2 text-sm">
-                          <div className="flex justify-between items-center">
-                            <span className="text-muted-foreground">Bed:</span>
-                            <span className="font-medium">{bed.bedNumber}</span>
-                          </div>
-                          <div className="flex justify-between items-center">
-                            <span className="text-muted-foreground">Room:</span>
-                            <span className="font-medium">{bed.roomNumber}</span>
-                          </div>
-                          <div className="flex justify-between items-center">
-                            <span className="text-muted-foreground">Type:</span>
-                            <Badge variant="outline" className="text-xs capitalize">
-                              {bed.roomType}
-                            </Badge>
-                          </div>
-                          <div className="flex justify-between items-center">
-                            <span className="text-muted-foreground">Rent:</span>
-                            <span className="font-medium">
-                              {bed.monthlyRent ? `₹${parseInt(bed.monthlyRent).toLocaleString()}` : '-'}
-                            </span>
-                          </div>
-                        </div>
-                      </CardContent>
-                    </Card>
-                  ))}
-                </div>
-              </CardContent>
-            </Card>
-          );
-        })}
-
-        {filteredBeds.length === 0 && (
-          <Card>
-            <CardContent className="text-center py-12">
-              <Bed className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-              <h3 className="text-lg font-medium mb-2">No beds found</h3>
-              <p className="text-muted-foreground">
-                {searchTerm || selectedProperty !== 'all' || selectedRoom !== 'all' || statusFilter !== 'all'
-                  ? 'No beds match your current filters.'
-                  : 'No beds available. Create rooms to automatically generate beds.'}
-              </p>
-            </CardContent>
-          </Card>
-        )}
-      </div>
+      {/* Beds Table */}
+      <Card>
+        <CardHeader>
+          <CardTitle>All Beds ({filteredBeds.length})</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Bed ID</TableHead>
+                <TableHead>Bed Number</TableHead>
+                <TableHead>Property</TableHead>
+                <TableHead>Room</TableHead>
+                <TableHead>Room Type</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead>Guest</TableHead>
+                <TableHead>Created</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {filteredBeds.map((bed) => (
+                <TableRow key={bed.id} data-testid={`row-bed-${bed.id}`}>
+                  <TableCell className="font-mono text-xs">{bed.id.slice(0, 8)}...</TableCell>
+                  <TableCell className="font-medium">{bed.bedNumber}</TableCell>
+                  <TableCell>{bed.propertyName || 'Unknown'}</TableCell>
+                  <TableCell>Room {bed.roomNumber || 'Unknown'}</TableCell>
+                  <TableCell>
+                    <Badge variant="outline" className="capitalize">
+                      {bed.roomType || 'Unknown'}
+                    </Badge>
+                  </TableCell>
+                  <TableCell>{getBedStatusBadge(bed)}</TableCell>
+                  <TableCell>
+                    {bed.isOccupied ? (
+                      <span className="text-sm font-medium">{bed.guestName || 'Occupied'}</span>
+                    ) : (
+                      <span className="text-muted-foreground text-sm">-</span>
+                    )}
+                  </TableCell>
+                  <TableCell className="text-sm text-muted-foreground">
+                    {bed.createdAt ? new Date(bed.createdAt).toLocaleDateString() : '-'}
+                  </TableCell>
+                </TableRow>
+              ))}
+              {filteredBeds.length === 0 && (
+                <TableRow>
+                  <TableCell colSpan={8} className="text-center py-8">
+                    <div className="text-muted-foreground">
+                      {searchTerm || selectedProperty !== 'all' || selectedRoom !== 'all' || statusFilter !== 'all'
+                        ? 'No beds found matching your filters.'
+                        : 'No beds found. Initialize beds for rooms or create beds manually.'}
+                    </div>
+                  </TableCell>
+                </TableRow>
+              )}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
     </div>
   );
 }
