@@ -375,6 +375,7 @@ export default function BedMasterPage() {
                 <TableHead>Bed Number</TableHead>
                 <TableHead>Property</TableHead>
                 <TableHead>Room</TableHead>
+                <TableHead>Room Type</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead>Guest</TableHead>
                 <TableHead>Created</TableHead>
@@ -387,6 +388,11 @@ export default function BedMasterPage() {
                   <TableCell className="font-medium">{bed.bedNumber}</TableCell>
                   <TableCell>{bed.propertyName || 'Unknown'}</TableCell>
                   <TableCell>Room {bed.roomNumber || 'Unknown'}</TableCell>
+                  <TableCell>
+                    <Badge variant="outline" className="capitalize">
+                      {bed.roomType || 'Unknown'}
+                    </Badge>
+                  </TableCell>
                   <TableCell>{getBedStatusBadge(bed)}</TableCell>
                   <TableCell>
                     {bed.isOccupied ? (
@@ -402,7 +408,7 @@ export default function BedMasterPage() {
               ))}
               {filteredBeds.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={7} className="text-center py-8">
+                  <TableCell colSpan={8} className="text-center py-8">
                     <div className="text-muted-foreground">
                       {searchTerm || selectedProperty !== 'all' || selectedRoom !== 'all' || statusFilter !== 'all'
                         ? 'No beds found matching your filters.'
