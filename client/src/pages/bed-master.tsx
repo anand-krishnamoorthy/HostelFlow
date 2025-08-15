@@ -50,8 +50,14 @@ const formSchema = z.object({
 type FormData = z.infer<typeof formSchema>;
 
 interface BedWithDetails extends BedType {
-  room?: Room;
-  property?: any;
+  roomNumber?: string;
+  roomType?: string;
+  monthlyRent?: string;
+  securityDeposit?: string;
+  propertyId?: string;
+  propertyName?: string;
+  propertyAddress?: string;
+  propertyCity?: string;
   isOccupied: boolean;
   guestName?: string;
 }
@@ -122,12 +128,12 @@ export default function BedMasterPage() {
   // Filter beds based on search and filters
   const filteredBeds = beds.filter((bed) => {
     const matchesSearch = bed.bedNumber?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         bed.room?.roomNumber?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         bed.property?.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                         bed.roomNumber?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                         bed.propertyName?.toLowerCase().includes(searchTerm.toLowerCase()) ||
                          bed.guestName?.toLowerCase().includes(searchTerm.toLowerCase());
 
-    const matchesProperty = selectedProperty === 'all' || bed.property?.id === selectedProperty;
-    const matchesRoom = selectedRoom === 'all' || bed.room?.id === selectedRoom;
+    const matchesProperty = selectedProperty === 'all' || bed.propertyId === selectedProperty;
+    const matchesRoom = selectedRoom === 'all' || bed.roomId === selectedRoom;
     const matchesStatus = statusFilter === 'all' || 
                          (statusFilter === 'occupied' && bed.isOccupied) ||
                          (statusFilter === 'available' && !bed.isOccupied);
@@ -379,8 +385,8 @@ export default function BedMasterPage() {
                 <TableRow key={bed.id} data-testid={`row-bed-${bed.id}`}>
                   <TableCell className="font-mono text-xs">{bed.id.slice(0, 8)}...</TableCell>
                   <TableCell className="font-medium">{bed.bedNumber}</TableCell>
-                  <TableCell>{bed.property?.name || 'Unknown'}</TableCell>
-                  <TableCell>Room {bed.room?.roomNumber || 'Unknown'}</TableCell>
+                  <TableCell>{bed.propertyName || 'Unknown'}</TableCell>
+                  <TableCell>Room {bed.roomNumber || 'Unknown'}</TableCell>
                   <TableCell>{getBedStatusBadge(bed)}</TableCell>
                   <TableCell>
                     {bed.isOccupied ? (
