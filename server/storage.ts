@@ -61,6 +61,7 @@ export interface IStorage {
   createRoom(room: InsertRoom): Promise<Room>;
   updateRoom(id: string, room: Partial<InsertRoom>): Promise<Room>;
   getAvailableRooms(propertyId: string): Promise<Room[]>;
+  getVacantRooms(propertyId?: string): Promise<any[]>;
 
   // Bed operations
   getBeds(roomId?: string): Promise<Bed[]>;
@@ -68,6 +69,7 @@ export interface IStorage {
   createBed(bed: InsertBed): Promise<Bed>;
   updateBed(id: string, bed: Partial<InsertBed>): Promise<Bed>;
   getAvailableBeds(roomId: string): Promise<Bed[]>;
+  getVacantBeds(propertyId?: string): Promise<any[]>;
 
   
   // Lead operations
