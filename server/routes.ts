@@ -517,25 +517,37 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       // Calculate refund based on 30-day notice policy
-      let refundAmount = parseFloat(currentBooking.securityDeposit);
-      let isAdvanceDeducted = false;
-      let refundReason = "Regular checkout - full refund";
+      const securityDeposit = parseFloat(currentBooking.securityDeposit);
+      const monthlyRent = parseFloat(currentBooking.monthlyRent);
+      let refundAmount = 0;
+      let isSecurityDepositDeducted = false;
+      let unservedNoticeDays = 0;
+      let rentForUnservedDays = 0;
+      let refundReason = "Full refund - 30+ days notice given";
       
       if (currentBooking.noticeDate) {
         // Calculate days between notice and actual checkout
         const noticeDays = Math.floor((data.actualCheckoutDate.getTime() - new Date(currentBooking.noticeDate).getTime()) / (1000 * 60 * 60 * 24));
         
-        if (noticeDays < 30) {
-          // Less than 30 days notice - deduct advance
-          refundAmount = refundAmount - parseFloat(currentBooking.advanceAmount || '0');
-          isAdvanceDeducted = true;
-          refundReason = `Checkout within ${noticeDays} days of notice - advance deducted`;
+        if (noticeDays >= 30) {
+          // 30+ days notice - full refund
+          refundAmount = securityDeposit;
+          refundReason = `Full refund - ${noticeDays} days notice given`;
+        } else {
+          // Less than 30 days notice - deduct security deposit + rent for unserved days
+          unservedNoticeDays = 30 - noticeDays;
+          rentForUnservedDays = (monthlyRent / 30) * unservedNoticeDays; // Daily rent * unserved days
+          isSecurityDepositDeducted = true;
+          refundAmount = 0; // No refund as security deposit is forfeited
+          refundReason = `No refund - Only ${noticeDays} days notice given. Security deposit forfeited + ${unservedNoticeDays} days rent (₹${rentForUnservedDays.toFixed(2)}) charged`;
         }
       } else {
-        // No notice given - deduct advance
-        refundAmount = refundAmount - parseFloat(currentBooking.advanceAmount || '0');
-        isAdvanceDeducted = true;
-        refundReason = "No checkout notice given - advance deducted";
+        // No notice given - forfeit security deposit + charge full 30 days rent
+        unservedNoticeDays = 30;
+        rentForUnservedDays = monthlyRent; // Full month rent
+        isSecurityDepositDeducted = true;
+        refundAmount = 0;
+        refundReason = "No refund - No notice given. Security deposit forfeited + 30 days rent charged";
       }
       
       // Ensure refund is not negative
