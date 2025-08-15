@@ -341,15 +341,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get('/api/beds/detailed', isAuthenticated, async (req, res) => {
-    try {
-      const beds = await storage.getBedsWithDetails();
-      res.json(beds);
-    } catch (error) {
-      console.error("Error fetching detailed beds:", error);
-      res.status(500).json({ message: "Failed to fetch detailed beds" });
-    }
-  });
+  // Removed duplicate endpoint - using the updated one below with proper guest name mapping
 
   app.get('/api/beds/available/:roomId', isAuthenticated, async (req, res) => {
     try {
@@ -1221,23 +1213,44 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Beds detailed endpoint for bed master
+  // Beds detailed endpoint for bed master - UPDATED WITH DEBUGGING
   app.get('/api/beds/detailed', isAuthenticated, async (req, res) => {
+    console.log('=== BEDS DETAILED API CALLED ===');
     try {
       const beds = await storage.getBeds();
       const rooms = await storage.getRooms();
       const properties = await storage.getProperties();
       const bookings = await storage.getBookings();
       
-      console.log('Fetched beds count:', beds.length);
-      console.log('Fetched bookings count:', bookings.length);
-      console.log('Active bookings:', bookings.filter((b: any) => b.status === 'active'));
+      console.log('BEDS API - Fetched data counts:', {
+        beds: beds.length,
+        rooms: rooms.length, 
+        properties: properties.length,
+        bookings: bookings.length
+      });
+      
+      const activeBookings = bookings.filter((b: any) => b.status === 'active');
+      console.log('BEDS API - Active bookings:', activeBookings.length);
+      console.log('BEDS API - Active booking details:', activeBookings.map(b => ({
+        bedId: b.bedId,
+        guestName: b.guestName,
+        phone: b.guestPhone
+      })));
       
       // Map beds with room and property details, and occupancy status
       const bedsWithDetails = beds.map((bed: any) => {
         const room = rooms.find((r: any) => r.id === bed.roomId);
         const property = properties.find((p: any) => p.id === room?.propertyId);
         const booking = bookings.find((b: any) => b.bedId === bed.id && b.status === 'active');
+        
+        if (bed.isOccupied) {
+          console.log(`BEDS API - Processing occupied bed ${bed.bedNumber}:`, {
+            bedId: bed.id,
+            bookingFound: !!booking,
+            guestName: booking?.guestName || 'NO GUEST NAME',
+            guestPhone: booking?.guestPhone || 'NO PHONE'
+          });
+        }
         
         const bedDetails = {
           ...bed,
@@ -1257,22 +1270,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
           checkInDate: booking?.checkInDate || null
         };
         
-        // Debug log for occupied beds
-        if (booking) {
-          console.log(`Bed ${bed.bedNumber} booking details:`, {
-            bedId: bed.id,
-            guestName: booking.guestName,
-            guestPhone: booking.guestPhone,
-            status: booking.status
-          });
-        }
-        
         return bedDetails;
       });
       
+      console.log('BEDS API - Returning', bedsWithDetails.length, 'beds');
+      console.log('BEDS API - Sample bed with guest:', bedsWithDetails.find(b => b.guestName) || 'NO BEDS WITH GUEST NAMES');
+      
       res.json(bedsWithDetails);
     } catch (error) {
-      console.error('Error fetching detailed beds:', error);
+      console.error('BEDS API ERROR:', error);
       res.status(500).json({ message: 'Failed to fetch detailed beds' });
     }
   });

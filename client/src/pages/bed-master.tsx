@@ -105,9 +105,18 @@ export default function BedMasterPage() {
     }
   }, [beds]);
 
-  // Force fresh data on component mount
+  // Force fresh data on component mount - trigger a fresh API call
   useEffect(() => {
+    console.log('Forcing fresh API call for beds detailed');
+    queryClient.removeQueries({ queryKey: ['/api/beds/detailed'] });
     queryClient.invalidateQueries({ queryKey: ['/api/beds/detailed'] });
+    
+    // Also manually trigger the API call
+    setTimeout(() => {
+      console.log('Manual refetch after removing duplicate endpoint');
+      queryClient.removeQueries({ queryKey: ['/api/beds/detailed'] });
+      queryClient.refetchQueries({ queryKey: ['/api/beds/detailed'] });
+    }, 1000);
   }, [queryClient]);
 
   // Fetch rooms with guests for card view
