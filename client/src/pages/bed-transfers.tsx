@@ -19,6 +19,7 @@ export default function BedTransfersPage() {
   const [selectedBooking, setSelectedBooking] = useState<any>(null);
   const [transferFormData, setTransferFormData] = useState({
     toBedId: '',
+    destinationPropertyId: '',
     transferDate: new Date().toISOString().split('T')[0],
     reason: ''
   });
@@ -45,10 +46,10 @@ export default function BedTransfersPage() {
     queryKey: ['/api/bed-transfers'],
   });
 
-  // Fetch available beds for selected booking
+  // Fetch available beds for selected booking and destination property
   const { data: availableBeds = [] } = useQuery<any[]>({
-    queryKey: ['/api/bed-transfers/available-beds', selectedBooking?.bedId, selectedBooking?.propertyId],
-    enabled: !!selectedBooking?.bedId && !!selectedBooking?.propertyId,
+    queryKey: ['/api/bed-transfers/available-beds', selectedBooking?.bedId, transferFormData.destinationPropertyId || selectedBooking?.propertyId],
+    enabled: !!selectedBooking?.bedId && !!(transferFormData.destinationPropertyId || selectedBooking?.propertyId),
   });
 
   // Process bed transfer mutation
@@ -66,6 +67,7 @@ export default function BedTransfersPage() {
       setSelectedBooking(null);
       setTransferFormData({
         toBedId: '',
+        destinationPropertyId: '',
         transferDate: new Date().toISOString().split('T')[0],
         reason: ''
       });
@@ -81,6 +83,12 @@ export default function BedTransfersPage() {
 
   const handleInitiateTransfer = (booking: any) => {
     setSelectedBooking(booking);
+    setTransferFormData({
+      toBedId: '',
+      destinationPropertyId: booking.propertyId, // Default to same property
+      transferDate: new Date().toISOString().split('T')[0],
+      reason: ''
+    });
     setTransferDialogOpen(true);
   };
 
@@ -394,22 +402,59 @@ export default function BedTransfersPage() {
               </div>
 
               <div className="space-y-2">
+                <Label htmlFor="destination-property">Destination Property</Label>
+                <Select 
+                  value={transferFormData.destinationPropertyId} 
+                  onValueChange={(value) => setTransferFormData(prev => ({ 
+                    ...prev, 
+                    destinationPropertyId: value,
+                    toBedId: '' // Reset bed selection when property changes
+                  }))}
+                >
+                  <SelectTrigger data-testid="select-destination-property">
+                    <SelectValue placeholder="Choose property..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {properties.map((property: any) => (
+                      <SelectItem key={property.id} value={property.id}>
+                        {property.name}
+                        {property.id === selectedBooking?.propertyId && (
+                          <span className="text-xs text-muted-foreground ml-1">(Current)</span>
+                        )}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="space-y-2">
                 <Label htmlFor="destination-bed">Select Destination Bed</Label>
                 <Select 
                   value={transferFormData.toBedId} 
                   onValueChange={(value) => setTransferFormData(prev => ({ ...prev, toBedId: value }))}
+                  disabled={!transferFormData.destinationPropertyId}
                 >
                   <SelectTrigger data-testid="select-destination-bed">
-                    <SelectValue placeholder="Choose available bed..." />
+                    <SelectValue placeholder={
+                      !transferFormData.destinationPropertyId 
+                        ? "Select property first..." 
+                        : "Choose available bed..."
+                    } />
                   </SelectTrigger>
                   <SelectContent>
-                    {availableBeds.map((bed: any) => (
-                      <SelectItem key={bed.bedId} value={bed.bedId}>
-                        Room {bed.roomNumber}, Bed {bed.bedNumber} - ₹{bed.monthlyRent}/month
-                        {bed.floor && ` (${bed.floor})`}
-                        {bed.roomType && ` - ${bed.roomType}`}
+                    {availableBeds.length === 0 && transferFormData.destinationPropertyId ? (
+                      <SelectItem value="no-beds" disabled>
+                        No available beds in this property
                       </SelectItem>
-                    ))}
+                    ) : (
+                      availableBeds.map((bed: any) => (
+                        <SelectItem key={bed.bedId} value={bed.bedId}>
+                          Room {bed.roomNumber}, Bed {bed.bedNumber} - ₹{bed.monthlyRent}/month
+                          {bed.floor && ` (${bed.floor})`}
+                          {bed.roomType && ` - ${bed.roomType}`}
+                        </SelectItem>
+                      ))
+                    )}
                   </SelectContent>
                 </Select>
               </div>
