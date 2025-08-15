@@ -11,6 +11,7 @@ import {
   invoiceItems,
   electricityCharges,
   meterReadings,
+  bedTransfers,
   type User,
   type UpsertUser,
   type Property,
@@ -35,6 +36,8 @@ import {
   type InsertElectricityCharge,
   type MeterReading,
   type InsertMeterReading,
+  type BedTransfer,
+  type InsertBedTransfer,
   communications,
   messageTemplates,
   type InsertCommunication,
@@ -121,6 +124,19 @@ export interface IStorage {
   getMessageTemplates(): Promise<any[]>;
   createMessageTemplate(template: InsertMessageTemplate): Promise<any>;
   updateMessageTemplate(id: string, template: Partial<InsertMessageTemplate>): Promise<any>;
+
+  // Bed transfer operations
+  getBedTransfers(bookingId?: string): Promise<BedTransfer[]>;
+  createBedTransfer(transfer: InsertBedTransfer): Promise<BedTransfer>;
+  getAvailableBedsForTransfer(currentBedId: string, propertyId: string): Promise<any[]>;
+  processGuestBedTransfer(transferData: {
+    bookingId: string;
+    fromBedId: string;
+    toBedId: string;
+    transferDate: string;
+    reason?: string;
+    transferredBy?: string;
+  }): Promise<BedTransfer>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -1093,6 +1109,218 @@ export class DatabaseStorage implements IStorage {
       .where(eq(messageTemplates.id, id))
       .returning();
     return updatedTemplate;
+  }
+
+  // Bed transfer operations
+  async getBedTransfers(bookingId?: string): Promise<BedTransfer[]> {
+    const query = db
+      .select({
+        id: bedTransfers.id,
+        bookingId: bedTransfers.bookingId,
+        fromBedId: bedTransfers.fromBedId,
+        toBedId: bedTransfers.toBedId,
+        fromRoomId: bedTransfers.fromRoomId,
+        toRoomId: bedTransfers.toRoomId,
+        transferDate: bedTransfers.transferDate,
+        reason: bedTransfers.reason,
+        oldMonthlyRent: bedTransfers.oldMonthlyRent,
+        newMonthlyRent: bedTransfers.newMonthlyRent,
+        rentAdjustment: bedTransfers.rentAdjustment,
+        proRatedOldRent: bedTransfers.proRatedOldRent,
+        proRatedNewRent: bedTransfers.proRatedNewRent,
+        adjustmentReason: bedTransfers.adjustmentReason,
+        transferredBy: bedTransfers.transferredBy,
+        createdAt: bedTransfers.createdAt,
+        guestName: bookings.guestName,
+        fromRoomNumber: sql<string>`from_room.room_number`.as('fromRoomNumber'),
+        toRoomNumber: sql<string>`to_room.room_number`.as('toRoomNumber'),
+        fromBedNumber: sql<string>`from_bed.bed_number`.as('fromBedNumber'),
+        toBedNumber: sql<string>`to_bed.bed_number`.as('toBedNumber'),
+      })
+      .from(bedTransfers)
+      .innerJoin(bookings, eq(bedTransfers.bookingId, bookings.id))
+      .innerJoin(sql`${rooms} as from_room`, sql`${bedTransfers.fromRoomId} = from_room.id`)
+      .innerJoin(sql`${rooms} as to_room`, sql`${bedTransfers.toRoomId} = to_room.id`)
+      .innerJoin(sql`${beds} as from_bed`, sql`${bedTransfers.fromBedId} = from_bed.id`)
+      .innerJoin(sql`${beds} as to_bed`, sql`${bedTransfers.toBedId} = to_bed.id`)
+      .orderBy(desc(bedTransfers.createdAt));
+
+    if (bookingId) {
+      query.where(eq(bedTransfers.bookingId, bookingId));
+    }
+
+    return await query;
+  }
+
+  async createBedTransfer(transfer: InsertBedTransfer): Promise<BedTransfer> {
+    const [created] = await db.insert(bedTransfers).values(transfer).returning();
+    return created;
+  }
+
+  async getAvailableBedsForTransfer(currentBedId: string, propertyId: string): Promise<any[]> {
+    // Get all beds in the same property that are not occupied and not the current bed
+    const availableBeds = await db
+      .select({
+        bedId: beds.id,
+        bedNumber: beds.bedNumber,
+        roomId: beds.roomId,
+        roomNumber: rooms.roomNumber,
+        roomType: rooms.roomType,
+        floor: rooms.floor,
+        monthlyRent: rooms.monthlyRent,
+        amenities: rooms.amenities,
+        isOccupied: beds.isOccupied,
+      })
+      .from(beds)
+      .innerJoin(rooms, eq(beds.roomId, rooms.id))
+      .where(and(
+        eq(rooms.propertyId, propertyId),
+        eq(beds.isActive, true),
+        eq(beds.isOccupied, false),
+        sql`${beds.id} != ${currentBedId}`
+      ))
+      .orderBy(rooms.roomNumber, beds.bedNumber);
+
+    return availableBeds;
+  }
+
+  async processGuestBedTransfer(transferData: {
+    bookingId: string;
+    fromBedId: string;
+    toBedId: string;
+    transferDate: string;
+    reason?: string;
+    transferredBy?: string;
+  }): Promise<BedTransfer> {
+    return await db.transaction(async (tx) => {
+      // Get current booking details
+      const [currentBooking] = await tx
+        .select()
+        .from(bookings)
+        .where(eq(bookings.id, transferData.bookingId));
+
+      if (!currentBooking) {
+        throw new Error('Booking not found');
+      }
+
+      // Get current bed and room details
+      const [fromBed] = await tx
+        .select({
+          bedId: beds.id,
+          bedNumber: beds.bedNumber,
+          roomId: beds.roomId,
+          roomNumber: rooms.roomNumber,
+          monthlyRent: rooms.monthlyRent,
+        })
+        .from(beds)
+        .innerJoin(rooms, eq(beds.roomId, rooms.id))
+        .where(eq(beds.id, transferData.fromBedId));
+
+      // Get destination bed and room details
+      const [toBed] = await tx
+        .select({
+          bedId: beds.id,
+          bedNumber: beds.bedNumber,
+          roomId: beds.roomId,
+          roomNumber: rooms.roomNumber,
+          monthlyRent: rooms.monthlyRent,
+        })
+        .from(beds)
+        .innerJoin(rooms, eq(beds.roomId, rooms.id))
+        .where(eq(beds.id, transferData.toBedId));
+
+      if (!fromBed || !toBed) {
+        throw new Error('Bed not found');
+      }
+
+      // Check if destination bed is available
+      if (toBed.bedId === transferData.fromBedId) {
+        throw new Error('Cannot transfer to the same bed');
+      }
+
+      const [occupiedCheck] = await tx
+        .select({ count: count() })
+        .from(beds)
+        .where(and(
+          eq(beds.id, transferData.toBedId),
+          eq(beds.isOccupied, true)
+        ));
+
+      if (occupiedCheck.count > 0) {
+        throw new Error('Destination bed is already occupied');
+      }
+
+      // Calculate rent adjustment and pro-rating
+      const oldRent = parseFloat(fromBed.monthlyRent.toString());
+      const newRent = parseFloat(toBed.monthlyRent.toString());
+      const rentAdjustment = newRent - oldRent;
+      
+      // Calculate pro-rated amounts based on transfer date
+      const transferDate = new Date(transferData.transferDate);
+      const currentMonth = transferDate.getMonth();
+      const currentYear = transferDate.getFullYear();
+      const lastDayOfMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
+      const remainingDays = lastDayOfMonth - transferDate.getDate() + 1;
+      
+      const proRatedOldRent = (oldRent * remainingDays) / lastDayOfMonth;
+      const proRatedNewRent = (newRent * remainingDays) / lastDayOfMonth;
+
+      const adjustmentReason = `Transfer from Room ${fromBed.roomNumber} (Bed ${fromBed.bedNumber}) to Room ${toBed.roomNumber} (Bed ${toBed.bedNumber}) on ${transferData.transferDate}. Remaining days in month: ${remainingDays}/${lastDayOfMonth}. Old pro-rated rent: ₹${proRatedOldRent.toFixed(2)}, New pro-rated rent: ₹${proRatedNewRent.toFixed(2)}, Adjustment: ₹${(proRatedNewRent - proRatedOldRent).toFixed(2)}`;
+
+      // Create bed transfer record
+      const [bedTransfer] = await tx.insert(bedTransfers).values({
+        bookingId: transferData.bookingId,
+        fromBedId: transferData.fromBedId,
+        toBedId: transferData.toBedId,
+        fromRoomId: fromBed.roomId,
+        toRoomId: toBed.roomId,
+        transferDate: transferData.transferDate,
+        reason: transferData.reason,
+        oldMonthlyRent: oldRent.toString(),
+        newMonthlyRent: newRent.toString(),
+        rentAdjustment: rentAdjustment.toString(),
+        proRatedOldRent: proRatedOldRent.toString(),
+        proRatedNewRent: proRatedNewRent.toString(),
+        adjustmentReason,
+        transferredBy: transferData.transferredBy,
+      }).returning();
+
+      // Update booking with new bed and room
+      await tx.update(bookings)
+        .set({
+          bedId: transferData.toBedId,
+          roomId: toBed.roomId,
+          monthlyRent: newRent.toString(),
+          updatedAt: new Date(),
+        })
+        .where(eq(bookings.id, transferData.bookingId));
+
+      // Update bed occupancy status
+      await tx.update(beds)
+        .set({ isOccupied: false, updatedAt: new Date() })
+        .where(eq(beds.id, transferData.fromBedId));
+
+      await tx.update(beds)
+        .set({ isOccupied: true, updatedAt: new Date() })
+        .where(eq(beds.id, transferData.toBedId));
+
+      // Update room occupied beds count
+      await tx.update(rooms)
+        .set({ 
+          occupiedBeds: sql`${rooms.occupiedBeds} - 1`,
+          updatedAt: new Date()
+        })
+        .where(eq(rooms.id, fromBed.roomId));
+
+      await tx.update(rooms)
+        .set({ 
+          occupiedBeds: sql`${rooms.occupiedBeds} + 1`,
+          updatedAt: new Date()
+        })
+        .where(eq(rooms.id, toBed.roomId));
+
+      return bedTransfer;
+    });
   }
 }
 

@@ -284,6 +284,26 @@ export const messageTemplates = pgTable("message_templates", {
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
+// Bed transfers table for tracking guest bed changes and rent adjustments
+export const bedTransfers = pgTable("bed_transfers", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  bookingId: varchar("booking_id").references(() => bookings.id).notNull(),
+  fromBedId: varchar("from_bed_id").references(() => beds.id).notNull(),
+  toBedId: varchar("to_bed_id").references(() => beds.id).notNull(),
+  fromRoomId: varchar("from_room_id").references(() => rooms.id).notNull(),
+  toRoomId: varchar("to_room_id").references(() => rooms.id).notNull(),
+  transferDate: date("transfer_date").notNull(),
+  reason: text("reason"), // Reason for bed transfer
+  oldMonthlyRent: decimal("old_monthly_rent", { precision: 10, scale: 2 }).notNull(),
+  newMonthlyRent: decimal("new_monthly_rent", { precision: 10, scale: 2 }).notNull(),
+  rentAdjustment: decimal("rent_adjustment", { precision: 10, scale: 2 }).notNull().default('0'), // Positive for increase, negative for decrease
+  proRatedOldRent: decimal("pro_rated_old_rent", { precision: 10, scale: 2 }).default('0'), // Pro-rated amount for old bed
+  proRatedNewRent: decimal("pro_rated_new_rent", { precision: 10, scale: 2 }).default('0'), // Pro-rated amount for new bed
+  adjustmentReason: text("adjustment_reason"), // Explanation of rent adjustment calculation
+  transferredBy: varchar("transferred_by").references(() => users.id),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
 // Insert schemas for new tables
 export const insertMeterReadingSchema = createInsertSchema(meterReadings).omit({
   id: true,
@@ -300,6 +320,11 @@ export const insertMessageTemplateSchema = createInsertSchema(messageTemplates).
   id: true,
   createdAt: true,
   updatedAt: true,
+});
+
+export const insertBedTransferSchema = createInsertSchema(bedTransfers).omit({
+  id: true,
+  createdAt: true,
 });
 
 // Types
@@ -428,6 +453,33 @@ export const electricityChargesRelations = relations(electricityCharges, ({ one 
   }),
 }));
 
+export const bedTransfersRelations = relations(bedTransfers, ({ one }) => ({
+  booking: one(bookings, {
+    fields: [bedTransfers.bookingId],
+    references: [bookings.id],
+  }),
+  fromBed: one(beds, {
+    fields: [bedTransfers.fromBedId],
+    references: [beds.id],
+  }),
+  toBed: one(beds, {
+    fields: [bedTransfers.toBedId],
+    references: [beds.id],
+  }),
+  fromRoom: one(rooms, {
+    fields: [bedTransfers.fromRoomId],
+    references: [rooms.id],
+  }),
+  toRoom: one(rooms, {
+    fields: [bedTransfers.toRoomId],
+    references: [rooms.id],
+  }),
+  transferredByUser: one(users, {
+    fields: [bedTransfers.transferredBy],
+    references: [users.id],
+  }),
+}));
+
 // Insert schemas
 export const insertPropertySchema = createInsertSchema(properties).omit({
   id: true,
@@ -548,3 +600,6 @@ export type InsertInvoiceItem = z.infer<typeof insertInvoiceItemSchema>;
 
 export type ElectricityCharge = typeof electricityCharges.$inferSelect;
 export type InsertElectricityCharge = z.infer<typeof insertElectricityChargeSchema>;
+
+export type BedTransfer = typeof bedTransfers.$inferSelect;
+export type InsertBedTransfer = z.infer<typeof insertBedTransferSchema>;

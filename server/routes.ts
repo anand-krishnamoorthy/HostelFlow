@@ -13,11 +13,13 @@ import {
   insertComplaintSchema,
   insertMeterReadingSchema,
   checkoutBookingSchema,
+  insertBedTransferSchema,
   beds,
   bookings,
   rooms,
   properties,
-  leads
+  leads,
+  bedTransfers
 } from "@shared/schema";
 import { eq, desc, and, sql, count } from 'drizzle-orm';
 import { db } from './db';
@@ -1467,6 +1469,44 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error processing Twilio webhook:", error);
       res.status(500).send('Error');
+    }
+  });
+
+  // Bed transfer routes
+  app.get('/api/bed-transfers', isAuthenticated, async (req, res) => {
+    try {
+      const bookingId = req.query.bookingId as string | undefined;
+      const bedTransfers = await storage.getBedTransfers(bookingId);
+      res.json(bedTransfers);
+    } catch (error) {
+      console.error("Error fetching bed transfers:", error);
+      res.status(500).json({ message: "Failed to fetch bed transfers" });
+    }
+  });
+
+  app.get('/api/bed-transfers/available-beds/:currentBedId/:propertyId', isAuthenticated, async (req, res) => {
+    try {
+      const { currentBedId, propertyId } = req.params;
+      const availableBeds = await storage.getAvailableBedsForTransfer(currentBedId, propertyId);
+      res.json(availableBeds);
+    } catch (error) {
+      console.error("Error fetching available beds for transfer:", error);
+      res.status(500).json({ message: "Failed to fetch available beds" });
+    }
+  });
+
+  app.post('/api/bed-transfers', isAuthenticated, async (req, res) => {
+    try {
+      const transferData = {
+        ...req.body,
+        transferredBy: req.user.claims.sub
+      };
+      
+      const bedTransfer = await storage.processGuestBedTransfer(transferData);
+      res.json(bedTransfer);
+    } catch (error) {
+      console.error("Error processing bed transfer:", error);
+      res.status(400).json({ message: error instanceof Error ? error.message : "Failed to process bed transfer" });
     }
   });
 
