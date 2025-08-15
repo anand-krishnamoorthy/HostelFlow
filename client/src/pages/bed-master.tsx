@@ -371,7 +371,6 @@ export default function BedMasterPage() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Bed ID</TableHead>
                 <TableHead>Bed Number</TableHead>
                 <TableHead>Property</TableHead>
                 <TableHead>Room</TableHead>
@@ -384,7 +383,6 @@ export default function BedMasterPage() {
             <TableBody>
               {filteredBeds.map((bed) => (
                 <TableRow key={bed.id} data-testid={`row-bed-${bed.id}`}>
-                  <TableCell className="font-mono text-xs">{bed.id.slice(0, 8)}...</TableCell>
                   <TableCell className="font-medium">{bed.bedNumber}</TableCell>
                   <TableCell>{bed.propertyName || 'Unknown'}</TableCell>
                   <TableCell>Room {bed.roomNumber || 'Unknown'}</TableCell>
@@ -408,7 +406,7 @@ export default function BedMasterPage() {
               ))}
               {filteredBeds.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={8} className="text-center py-8">
+                  <TableCell colSpan={7} className="text-center py-8">
                     <div className="text-muted-foreground">
                       {searchTerm || selectedProperty !== 'all' || selectedRoom !== 'all' || statusFilter !== 'all'
                         ? 'No beds found matching your filters.'
