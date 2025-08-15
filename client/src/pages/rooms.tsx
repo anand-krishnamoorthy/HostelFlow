@@ -34,7 +34,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { Plus, Bed, Users, DollarSign, Home, Zap } from 'lucide-react';
+import { Plus, Bed, Users, DollarSign, Home, Zap, Edit, ToggleLeft, ToggleRight } from 'lucide-react';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Switch } from '@/components/ui/switch';
 import { useForm } from 'react-hook-form';
@@ -67,6 +67,8 @@ type FormData = z.infer<typeof formSchema>;
 
 export default function RoomsPage() {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [editDialogOpen, setEditDialogOpen] = useState(false);
+  const [editingRoomId, setEditingRoomId] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedProperty, setSelectedProperty] = useState<string>('all');
   const { toast } = useToast();
@@ -80,7 +82,29 @@ export default function RoomsPage() {
     queryKey: ['/api/properties'],
   });
 
+  // Fetch room details for editing
+  const { data: editingRoom } = useQuery({
+    queryKey: ['/api/rooms', editingRoomId],
+    enabled: !!editingRoomId,
+  });
+
   const form = useForm<FormData>({
+    resolver: zodResolver(formSchema),
+    defaultValues: {
+      roomNumber: '',
+      roomType: '',
+      totalBeds: 1,
+      monthlyRent: 0,
+      securityDeposit: 0,
+      propertyId: '',
+      amenities: [],
+      electricityIncluded: false,
+      electricityRatePerUnit: 0,
+    },
+  });
+
+  // Edit form
+  const editForm = useForm<FormData>({
     resolver: zodResolver(formSchema),
     defaultValues: {
       roomNumber: '',
@@ -145,6 +169,61 @@ export default function RoomsPage() {
       });
     },
   });
+
+  const updateMutation = useMutation({
+    mutationFn: async (data: FormData) => {
+      const roomData: Partial<InsertRoom> = {
+        ...data,
+        monthlyRent: data.monthlyRent.toString(),
+        securityDeposit: data.securityDeposit.toString(),
+        electricityRatePerUnit: data.electricityRatePerUnit.toString(),
+      };
+      await apiRequest('PATCH', `/api/rooms/${editingRoomId}`, roomData);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/rooms'] });
+      setEditDialogOpen(false);
+      setEditingRoomId(null);
+      editForm.reset();
+      toast({
+        title: "Success",
+        description: "Room updated successfully",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to update room",
+        variant: "destructive",
+      });
+    },
+  });
+
+  // Update edit form when editing room changes
+  useState(() => {
+    if (editingRoom && typeof editingRoom === 'object') {
+      editForm.reset({
+        roomNumber: (editingRoom as any).roomNumber,
+        roomType: (editingRoom as any).roomType,
+        totalBeds: (editingRoom as any).totalBeds,
+        monthlyRent: parseFloat((editingRoom as any).monthlyRent) || 0,
+        securityDeposit: parseFloat((editingRoom as any).securityDeposit) || 0,
+        propertyId: (editingRoom as any).propertyId,
+        amenities: (editingRoom as any).amenities || [],
+        electricityIncluded: (editingRoom as any).electricityIncluded || false,
+        electricityRatePerUnit: parseFloat((editingRoom as any).electricityRatePerUnit) || 0,
+      });
+    }
+  });
+
+  const handleEditRoom = (roomId: string) => {
+    setEditingRoomId(roomId);
+    setEditDialogOpen(true);
+  };
+
+  const handleEditSubmit = (data: FormData) => {
+    updateMutation.mutate(data);
+  };
 
   const initializeAllBedsMutation = useMutation({
     mutationFn: async () => {
@@ -624,32 +703,47 @@ export default function RoomsPage() {
                     </TableCell>
                     <TableCell>₹{room.monthlyRent}</TableCell>
                     <TableCell>
+                      {room.electricityIncluded ? (
+                        <Badge variant="secondary" className="text-xs">
+                          Custom ₹{room.electricityRatePerUnit}/kWh
+                        </Badge>
+                      ) : (
+                        <span className="text-muted-foreground text-xs">Meter rate</span>
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      {room.isActive ? (
+                        <Badge variant="default" className="bg-green-500">Active</Badge>
+                      ) : (
+                        <Badge variant="secondary">Inactive</Badge>
+                      )}
+                    </TableCell>
+                    <TableCell>
                       <div className="flex items-center gap-2">
-                        {room.electricityIncluded ? (
-                          <>
-                            <Zap className="h-4 w-4 text-green-600" />
-                            <span className="text-green-600 font-medium">₹{room.electricityRatePerUnit}/kWh</span>
-                          </>
-                        ) : (
-                          <span className="text-slate-400">Manual</span>
-                        )}
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => handleEditRoom(room.id)}
+                          data-testid={`button-edit-room-${room.id}`}
+                        >
+                          <Edit className="h-3 w-3 mr-1" />
+                          Edit
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => toggleStatusMutation.mutate(room.id)}
+                          disabled={toggleStatusMutation.isPending}
+                          data-testid={`button-toggle-room-${room.id}`}
+                        >
+                          {room.isActive ? (
+                            <ToggleLeft className="h-3 w-3 mr-1" />
+                          ) : (
+                            <ToggleRight className="h-3 w-3 mr-1" />
+                          )}
+                          {room.isActive ? 'Deactivate' : 'Activate'}
+                        </Button>
                       </div>
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant={room.isActive ? "default" : "secondary"}>
-                        {room.isActive ? 'Active' : 'Inactive'}
-                      </Badge>
-                    </TableCell>
-                    <TableCell>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => toggleStatusMutation.mutate(room.id)}
-                        disabled={toggleStatusMutation.isPending}
-                        data-testid={`button-toggle-status-${room.id}`}
-                      >
-                        {room.isActive ? 'Deactivate' : 'Activate'}
-                      </Button>
                     </TableCell>
                   </TableRow>
                 );
@@ -669,6 +763,260 @@ export default function RoomsPage() {
           </Table>
         </CardContent>
       </Card>
+
+      {/* Edit Room Dialog */}
+      <Dialog open={editDialogOpen} onOpenChange={setEditDialogOpen}>
+        <DialogContent className="sm:max-w-[600px] max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Edit Room</DialogTitle>
+          </DialogHeader>
+          <Form {...editForm}>
+            <form onSubmit={editForm.handleSubmit(handleEditSubmit)} className="space-y-4">
+              <div className="grid grid-cols-2 gap-4">
+                <FormField
+                  control={editForm.control}
+                  name="roomNumber"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Room Number</FormLabel>
+                      <FormControl>
+                        <Input placeholder="e.g., R1, R2" {...field} data-testid="input-edit-room-number" />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={editForm.control}
+                  name="roomType"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Room Type</FormLabel>
+                      <Select onValueChange={field.onChange} value={field.value}>
+                        <FormControl>
+                          <SelectTrigger data-testid="select-edit-room-type">
+                            <SelectValue placeholder="Select room type" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          <SelectItem value="single">Single</SelectItem>
+                          <SelectItem value="double">Double</SelectItem>
+                          <SelectItem value="triple">Triple</SelectItem>
+                          <SelectItem value="quad">Quad</SelectItem>
+                          <SelectItem value="quintuple">Quintuple</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+
+              <div className="grid grid-cols-3 gap-4">
+                <FormField
+                  control={editForm.control}
+                  name="totalBeds"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Total Beds</FormLabel>
+                      <FormControl>
+                        <Input
+                          type="number"
+                          min="1"
+                          max="5"
+                          {...field}
+                          onChange={(e) => field.onChange(parseInt(e.target.value))}
+                          data-testid="input-edit-total-beds"
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={editForm.control}
+                  name="monthlyRent"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Monthly Rent (₹)</FormLabel>
+                      <FormControl>
+                        <Input
+                          type="number"
+                          min="0"
+                          {...field}
+                          onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
+                          data-testid="input-edit-monthly-rent"
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={editForm.control}
+                  name="securityDeposit"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Security Deposit (₹)</FormLabel>
+                      <FormControl>
+                        <Input
+                          type="number"
+                          min="0"
+                          {...field}
+                          onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
+                          data-testid="input-edit-security-deposit"
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+
+              <FormField
+                control={editForm.control}
+                name="propertyId"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Property</FormLabel>
+                    <Select onValueChange={field.onChange} value={field.value}>
+                      <FormControl>
+                        <SelectTrigger data-testid="select-edit-property">
+                          <SelectValue placeholder="Select a property" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {properties.map((property) => (
+                          <SelectItem key={property.id} value={property.id}>
+                            {property.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={editForm.control}
+                name="amenities"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Amenities</FormLabel>
+                    <div className="grid grid-cols-2 gap-2">
+                      {AVAILABLE_AMENITIES.map((amenity) => {
+                        const isChecked = field.value?.includes(amenity) || false;
+                        return (
+                          <div key={amenity} className="flex items-center space-x-2">
+                            <Checkbox
+                              id={`edit-${amenity}`}
+                              checked={isChecked}
+                              onCheckedChange={(checked) => {
+                                const currentAmenities = field.value || [];
+                                if (checked) {
+                                  field.onChange([...currentAmenities, amenity]);
+                                } else {
+                                  field.onChange(currentAmenities.filter((a) => a !== amenity));
+                                }
+                              }}
+                              data-testid={`checkbox-edit-amenity-${amenity.toLowerCase().replace(' ', '-')}`}
+                            />
+                            <label
+                              htmlFor={`edit-${amenity}`}
+                              className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
+                            >
+                              {amenity}
+                            </label>
+                          </div>
+                        );
+                      })}
+                    </div>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <div className="border rounded-lg p-4 space-y-4">
+                <div className="flex items-center gap-2">
+                  <Zap className="h-4 w-4 text-orange-600" />
+                  <h3 className="font-medium text-sm">Electricity Configuration</h3>
+                </div>
+                
+                <FormField
+                  control={editForm.control}
+                  name="electricityIncluded"
+                  render={({ field }) => (
+                    <FormItem className="flex items-center justify-between space-y-0">
+                      <div className="space-y-1">
+                        <FormLabel className="text-sm font-medium">Use room electricity rate</FormLabel>
+                        <p className="text-xs text-gray-600">
+                          Override meter reading rate with room-specific rate for billing
+                        </p>
+                      </div>
+                      <FormControl>
+                        <Switch
+                          checked={field.value}
+                          onCheckedChange={field.onChange}
+                          data-testid="switch-edit-electricity-included"
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={editForm.control}
+                  name="electricityRatePerUnit"
+                  render={({ field }) => (
+                    <FormItem className={`transition-opacity duration-200 ${!editForm.watch('electricityIncluded') ? 'opacity-50' : ''}`}>
+                      <FormLabel>Electricity Rate per Unit (₹/kWh)</FormLabel>
+                      <FormControl>
+                        <Input
+                          {...field}
+                          type="number"
+                          min="0"
+                          step="0.5"
+                          disabled={!editForm.watch('electricityIncluded')}
+                          onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
+                          data-testid="input-edit-electricity-rate"
+                          placeholder="e.g., 8.5"
+                        />
+                      </FormControl>
+                      <p className="text-xs text-gray-600">
+                        Rate to override meter reading rate for this room's billing
+                      </p>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+
+              <div className="flex justify-end space-x-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    setEditDialogOpen(false);
+                    setEditingRoomId(null);
+                  }}
+                  data-testid="button-cancel-edit-room"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  disabled={updateMutation.isPending}
+                  data-testid="button-submit-edit-room"
+                >
+                  {updateMutation.isPending ? 'Updating...' : 'Update Room'}
+                </Button>
+              </div>
+            </form>
+          </Form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
