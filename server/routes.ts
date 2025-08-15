@@ -979,11 +979,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       const invoices = await storage.getInvoicesByPhone(phone);
       
-      // Include invoice items with each invoice for detailed breakdown
+      // Include invoice items and calculate remaining amount after payments
       const invoicesWithItems = await Promise.all(
         invoices.map(async (invoice: any) => {
           const items = await storage.getInvoiceItems(invoice.id);
-          return { ...invoice, items };
+          
+          // Calculate total payments made for this invoice
+          const payments = await storage.getPaymentsByInvoice(invoice.id);
+          const totalPaid = payments.reduce((sum: number, payment: any) => sum + parseFloat(payment.amount), 0);
+          const originalAmount = parseFloat(invoice.totalAmount);
+          const remainingAmount = Math.max(0, originalAmount - totalPaid);
+          
+          return { 
+            ...invoice, 
+            items,
+            totalPaid: totalPaid.toFixed(2),
+            remainingAmount: remainingAmount.toFixed(2),
+            isFullyPaid: remainingAmount <= 0
+          };
         })
       );
       
@@ -1001,11 +1014,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const decodedName = decodeURIComponent(name);
       const invoices = await storage.getInvoicesByName(decodedName);
       
-      // Include invoice items with each invoice for detailed breakdown
+      // Include invoice items and calculate remaining amount after payments
       const invoicesWithItems = await Promise.all(
         invoices.map(async (invoice: any) => {
           const items = await storage.getInvoiceItems(invoice.id);
-          return { ...invoice, items };
+          
+          // Calculate total payments made for this invoice
+          const payments = await storage.getPaymentsByInvoice(invoice.id);
+          const totalPaid = payments.reduce((sum: number, payment: any) => sum + parseFloat(payment.amount), 0);
+          const originalAmount = parseFloat(invoice.totalAmount);
+          const remainingAmount = Math.max(0, originalAmount - totalPaid);
+          
+          return { 
+            ...invoice, 
+            items,
+            totalPaid: totalPaid.toFixed(2),
+            remainingAmount: remainingAmount.toFixed(2),
+            isFullyPaid: remainingAmount <= 0
+          };
         })
       );
       
@@ -1024,11 +1050,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const searchTerm = search ? decodeURIComponent(search as string) : undefined;
       const invoices = await storage.getInvoicesByPropertyWithSearch(propertyId, searchTerm);
       
-      // Include invoice items with each invoice for detailed breakdown
+      // Include invoice items and calculate remaining amount after payments
       const invoicesWithItems = await Promise.all(
         invoices.map(async (invoice: any) => {
           const items = await storage.getInvoiceItems(invoice.id);
-          return { ...invoice, items };
+          
+          // Calculate total payments made for this invoice
+          const payments = await storage.getPaymentsByInvoice(invoice.id);
+          const totalPaid = payments.reduce((sum: number, payment: any) => sum + parseFloat(payment.amount), 0);
+          const originalAmount = parseFloat(invoice.totalAmount);
+          const remainingAmount = Math.max(0, originalAmount - totalPaid);
+          
+          return { 
+            ...invoice, 
+            items,
+            totalPaid: totalPaid.toFixed(2),
+            remainingAmount: remainingAmount.toFixed(2),
+            isFullyPaid: remainingAmount <= 0
+          };
         })
       );
       

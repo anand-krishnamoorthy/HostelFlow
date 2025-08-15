@@ -173,7 +173,11 @@ export function PaymentModal({ open, onOpenChange }: PaymentModalProps) {
     setSelectedInvoice(invoice);
     form.setValue("bookingId", invoice.bookingId);
     form.setValue("invoiceId", invoice.id);
-    form.setValue("amount", invoice.totalAmount.toString());
+    // Use remaining amount if available, otherwise fall back to total amount
+    const amountToDisplay = invoice.remainingAmount && parseFloat(invoice.remainingAmount) > 0 
+      ? invoice.remainingAmount 
+      : invoice.totalAmount.toString();
+    form.setValue("amount", amountToDisplay);
     form.setValue("paymentType", "invoice_payment");
   };
 
@@ -214,8 +218,11 @@ export function PaymentModal({ open, onOpenChange }: PaymentModalProps) {
   const calculateRemainingAmount = () => {
     if (!selectedInvoice || !watchedAmount) return 0;
     const paymentAmount = parseFloat(watchedAmount) || 0;
-    const totalAmount = parseFloat(selectedInvoice.totalAmount) || 0;
-    return Math.max(0, totalAmount - paymentAmount);
+    // Use current remaining amount or total amount if no previous payments
+    const currentRemainingAmount = selectedInvoice.remainingAmount && parseFloat(selectedInvoice.remainingAmount) > 0 
+      ? parseFloat(selectedInvoice.remainingAmount)
+      : parseFloat(selectedInvoice.totalAmount);
+    return Math.max(0, currentRemainingAmount - paymentAmount);
   };
 
   return (
@@ -394,12 +401,38 @@ export function PaymentModal({ open, onOpenChange }: PaymentModalProps) {
                           </div>
                         </div>
                         <div className="text-right">
-                          <div className="flex items-center gap-1">
-                            <IndianRupee className="h-4 w-4" />
-                            <span className="font-bold text-lg">
-                              ₹{parseFloat(invoice.totalAmount).toLocaleString()}
-                            </span>
+                          <div className="space-y-1">
+                            {/* Show remaining amount or full amount */}
+                            <div className="flex items-center gap-1">
+                              <IndianRupee className="h-4 w-4" />
+                              <span className="font-bold text-lg">
+                                ₹{invoice.remainingAmount && parseFloat(invoice.remainingAmount) > 0 
+                                  ? parseFloat(invoice.remainingAmount).toLocaleString()
+                                  : parseFloat(invoice.totalAmount).toLocaleString()}
+                              </span>
+                            </div>
+                            
+                            {/* Show payment status indicators */}
+                            {invoice.totalPaid && parseFloat(invoice.totalPaid) > 0 && (
+                              <div className="text-xs text-muted-foreground">
+                                {invoice.isFullyPaid ? (
+                                  <Badge variant="default" className="bg-green-100 text-green-800 text-xs">
+                                    Paid ₹{parseFloat(invoice.totalAmount).toLocaleString()}
+                                  </Badge>
+                                ) : (
+                                  <div className="space-y-1">
+                                    <Badge variant="outline" className="bg-yellow-50 text-yellow-700 border-yellow-200 text-xs">
+                                      Partial: ₹{parseFloat(invoice.totalPaid).toLocaleString()} paid
+                                    </Badge>
+                                    <div className="text-xs">
+                                      <span className="font-medium">Remaining: ₹{parseFloat(invoice.remainingAmount || invoice.totalAmount).toLocaleString()}</span>
+                                    </div>
+                                  </div>
+                                )}
+                              </div>
+                            )}
                           </div>
+                          
                           {selectedInvoice?.id === invoice.id && (
                             <div className="mt-2">
                               <Badge variant="default" className="bg-green-100 text-green-800">
@@ -438,8 +471,11 @@ export function PaymentModal({ open, onOpenChange }: PaymentModalProps) {
                         onCheckedChange={(checked) => {
                           setIsPartPayment(!!checked);
                           if (!checked) {
-                            // Reset amount to full invoice amount when unchecking part payment
-                            form.setValue("amount", selectedInvoice.totalAmount.toString());
+                            // Reset amount to remaining amount when unchecking part payment
+                            const amountToDisplay = selectedInvoice.remainingAmount && parseFloat(selectedInvoice.remainingAmount) > 0 
+                              ? selectedInvoice.remainingAmount 
+                              : selectedInvoice.totalAmount.toString();
+                            form.setValue("amount", amountToDisplay);
                           }
                         }}
                         data-testid="checkbox-part-payment"
@@ -460,15 +496,27 @@ export function PaymentModal({ open, onOpenChange }: PaymentModalProps) {
                         </div>
                         <div className="text-sm text-blue-700 space-y-1">
                           <div className="flex justify-between">
-                            <span>Total Invoice Amount:</span>
+                            <span>Original Invoice Amount:</span>
                             <span className="font-medium">₹{parseFloat(selectedInvoice.totalAmount).toLocaleString()}</span>
+                          </div>
+                          {selectedInvoice.totalPaid && parseFloat(selectedInvoice.totalPaid) > 0 && (
+                            <div className="flex justify-between">
+                              <span>Already Paid:</span>
+                              <span className="font-medium text-green-600">₹{parseFloat(selectedInvoice.totalPaid).toLocaleString()}</span>
+                            </div>
+                          )}
+                          <div className="flex justify-between">
+                            <span>Current Due Amount:</span>
+                            <span className="font-medium">₹{(selectedInvoice.remainingAmount && parseFloat(selectedInvoice.remainingAmount) > 0 
+                              ? parseFloat(selectedInvoice.remainingAmount)
+                              : parseFloat(selectedInvoice.totalAmount)).toLocaleString()}</span>
                           </div>
                           <div className="flex justify-between">
                             <span>Payment Amount:</span>
                             <span className="font-medium">₹{(parseFloat(watchedAmount) || 0).toLocaleString()}</span>
                           </div>
                           <div className="flex justify-between border-t border-blue-300 pt-1">
-                            <span className="font-medium">Remaining Amount:</span>
+                            <span className="font-medium">Remaining After Payment:</span>
                             <span className="font-bold text-red-600">₹{calculateRemainingAmount().toLocaleString()}</span>
                           </div>
                         </div>
@@ -489,15 +537,21 @@ export function PaymentModal({ open, onOpenChange }: PaymentModalProps) {
                               placeholder="0" 
                               step="0.01"
                               min="0.01"
-                              max={selectedInvoice?.totalAmount}
+                              max={selectedInvoice?.remainingAmount && parseFloat(selectedInvoice.remainingAmount) > 0 
+                                ? selectedInvoice.remainingAmount 
+                                : selectedInvoice?.totalAmount}
                               {...field} 
                               data-testid="input-payment-amount"
                             />
                           </FormControl>
                           <p className="text-xs text-muted-foreground">
                             {isPartPayment 
-                              ? `Enter partial amount (max: ₹${parseFloat(selectedInvoice.totalAmount).toLocaleString()})`
-                              : `Full amount: ₹${parseFloat(selectedInvoice.totalAmount).toLocaleString()}`
+                              ? `Enter partial amount (max: ₹${(selectedInvoice.remainingAmount && parseFloat(selectedInvoice.remainingAmount) > 0 
+                                  ? parseFloat(selectedInvoice.remainingAmount)
+                                  : parseFloat(selectedInvoice.totalAmount)).toLocaleString()})`
+                              : `Due amount: ₹${(selectedInvoice.remainingAmount && parseFloat(selectedInvoice.remainingAmount) > 0 
+                                  ? parseFloat(selectedInvoice.remainingAmount)
+                                  : parseFloat(selectedInvoice.totalAmount)).toLocaleString()}`
                             }
                           </p>
                           <FormMessage />
