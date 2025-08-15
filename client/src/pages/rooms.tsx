@@ -294,6 +294,7 @@ export default function RoomsPage() {
       editForm.reset({
         roomNumber: (editingRoom as any).roomNumber,
         roomType: (editingRoom as any).roomType,
+        floor: (editingRoom as any).floor || 'Ground',
         totalBeds: (editingRoom as any).totalBeds,
         monthlyRent: parseFloat((editingRoom as any).monthlyRent) || 0,
         securityDeposit: parseFloat((editingRoom as any).securityDeposit) || 0,
@@ -1221,7 +1222,7 @@ export default function RoomsPage() {
           </DialogHeader>
           <Form {...editForm}>
             <form onSubmit={editForm.handleSubmit(handleEditSubmit)} className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-3 gap-4">
                 <FormField
                   control={editForm.control}
                   name="roomNumber"
@@ -1253,6 +1254,30 @@ export default function RoomsPage() {
                           <SelectItem value="triple">Triple</SelectItem>
                           <SelectItem value="quad">Quad</SelectItem>
                           <SelectItem value="quintuple">Quintuple</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={editForm.control}
+                  name="floor"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Floor</FormLabel>
+                      <Select onValueChange={field.onChange} value={field.value}>
+                        <FormControl>
+                          <SelectTrigger data-testid="select-edit-floor">
+                            <SelectValue placeholder="Select floor" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          {FLOOR_OPTIONS.map((floor) => (
+                            <SelectItem key={floor} value={floor}>
+                              {floor}
+                            </SelectItem>
+                          ))}
                         </SelectContent>
                       </Select>
                       <FormMessage />
