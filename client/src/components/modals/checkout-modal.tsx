@@ -101,26 +101,43 @@ export function CheckoutModal({ open, onOpenChange, booking }: CheckoutModalProp
   };
 
   const predictRefund = () => {
-    if (!booking) return { refund: 0, deducted: false, reason: "No booking data" };
+    if (!booking) return { refund: 0, deducted: false, reason: "No booking data", unservedDays: 0, rentCharge: 0 };
     
     const days = calculateDays();
     const deposit = parseFloat(booking.securityDeposit || '0');
-    const advance = parseFloat(booking.advanceAmount || '0');
+    const monthlyRent = parseFloat(booking.monthlyRent || '0');
     
-    if (!booking.noticeDate || (days !== null && days < 30)) {
+    if (!booking.noticeDate) {
+      // No notice given - charge full 30 days rent
+      const rentCharge = monthlyRent;
       return {
-        refund: Math.max(0, deposit - advance),
+        refund: Math.max(0, deposit - rentCharge),
         deducted: true,
-        reason: days !== null 
-          ? `Checkout within ${days} days of notice` 
-          : "No checkout notice given"
+        unservedDays: 30,
+        rentCharge: rentCharge,
+        reason: "No notice given - 30 days rent deducted"
+      };
+    }
+    
+    if (days !== null && days < 30) {
+      // Less than 30 days notice - charge rent for unserved days
+      const unservedDays = 30 - days;
+      const rentCharge = (monthlyRent / 30) * unservedDays;
+      return {
+        refund: Math.max(0, deposit - rentCharge),
+        deducted: true,
+        unservedDays: unservedDays,
+        rentCharge: rentCharge,
+        reason: `Only ${days} days notice - ${unservedDays} days rent deducted`
       };
     }
     
     return {
       refund: deposit,
       deducted: false,
-      reason: "Regular checkout - full refund"
+      unservedDays: 0,
+      rentCharge: 0,
+      reason: "Full refund - 30+ days notice given"
     };
   };
 
@@ -200,14 +217,14 @@ export function CheckoutModal({ open, onOpenChange, booking }: CheckoutModalProp
                 {prediction.deducted && (
                   <>
                     <div className="flex justify-between text-red-600">
-                      <span>Less: Advance Amount:</span>
-                      <span>-₹{booking?.advanceAmount || '0'}</span>
+                      <span>Less: Rent for {prediction.unservedDays} days:</span>
+                      <span>-₹{prediction.rentCharge.toFixed(2)}</span>
                     </div>
                     <div className="flex items-center gap-2 text-sm text-orange-600 bg-orange-50 p-3 rounded-md">
                       <AlertTriangle className="h-4 w-4" />
                       <div>
                         <p className="font-medium">{prediction.reason}</p>
-                        <p className="text-xs">Advance amount will be deducted from security deposit</p>
+                        <p className="text-xs">Rent for unserved notice period deducted from security deposit</p>
                       </div>
                     </div>
                   </>

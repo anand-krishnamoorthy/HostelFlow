@@ -534,20 +534,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
           refundAmount = securityDeposit;
           refundReason = `Full refund - ${noticeDays} days notice given`;
         } else {
-          // Less than 30 days notice - deduct security deposit + rent for unserved days
+          // Less than 30 days notice - deduct rent for unserved days from security deposit
           unservedNoticeDays = 30 - noticeDays;
           rentForUnservedDays = (monthlyRent / 30) * unservedNoticeDays; // Daily rent * unserved days
-          isSecurityDepositDeducted = true;
-          refundAmount = 0; // No refund as security deposit is forfeited
-          refundReason = `No refund - Only ${noticeDays} days notice given. Security deposit forfeited + ${unservedNoticeDays} days rent (₹${rentForUnservedDays.toFixed(2)}) charged`;
+          refundAmount = securityDeposit - rentForUnservedDays;
+          isSecurityDepositDeducted = rentForUnservedDays > 0;
+          refundReason = `Partial refund - Only ${noticeDays} days notice given. ${unservedNoticeDays} days rent (₹${rentForUnservedDays.toFixed(2)}) deducted from security deposit`;
         }
       } else {
-        // No notice given - forfeit security deposit + charge full 30 days rent
+        // No notice given - charge full 30 days rent from security deposit
         unservedNoticeDays = 30;
         rentForUnservedDays = monthlyRent; // Full month rent
+        refundAmount = securityDeposit - rentForUnservedDays;
         isSecurityDepositDeducted = true;
-        refundAmount = 0;
-        refundReason = "No refund - No notice given. Security deposit forfeited + 30 days rent charged";
+        refundReason = `Partial refund - No notice given. 30 days rent (₹${rentForUnservedDays.toFixed(2)}) deducted from security deposit`;
       }
       
       // Ensure refund is not negative
@@ -563,7 +563,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
             actualCheckoutDate: data.actualCheckoutDate.toISOString().split('T')[0],
             refundAmount: refundAmount.toString(),
             refundReason: data.refundReason || refundReason,
-            isAdvanceDeducted,
+            isSecurityDepositDeducted,
+            unservedNoticeDays,
+            rentForUnservedDays: rentForUnservedDays.toString(),
             updatedAt: new Date()
           })
           .where(eq(bookings.id, bookingId))
@@ -597,9 +599,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         ...result,
         refundCalculation: {
           originalDeposit: parseFloat(currentBooking.securityDeposit),
-          advanceAmount: parseFloat(currentBooking.advanceAmount || '0'),
+          monthlyRent: monthlyRent,
+          unservedNoticeDays: unservedNoticeDays,
+          rentForUnservedDays: rentForUnservedDays,
           finalRefund: refundAmount,
-          isAdvanceDeducted,
+          isSecurityDepositDeducted,
           refundReason
         }
       });
