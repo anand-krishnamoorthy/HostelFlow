@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -59,7 +59,9 @@ interface BedWithDetails extends BedType {
   propertyAddress?: string;
   propertyCity?: string;
   isOccupied: boolean;
-  guestName?: string;
+  guestName?: string | null;
+  guestPhone?: string | null;
+  checkInDate?: string | null;
 }
 
 export default function BedMasterPage() {
@@ -84,6 +86,29 @@ export default function BedMasterPage() {
   const { data: beds = [], isLoading: bedsLoading } = useQuery<BedWithDetails[]>({
     queryKey: ['/api/beds/detailed'],
   });
+
+  // Debug logging and force cache refresh
+  useEffect(() => {
+    if (beds.length > 0) {
+      console.log('Beds data received:', beds.length, 'beds');
+      console.log('First bed structure:', beds[0]);
+      const occupiedBeds = beds.filter(bed => bed.isOccupied);
+      console.log('Occupied beds count:', occupiedBeds.length);
+      occupiedBeds.forEach((bed, index) => {
+        console.log(`Occupied bed ${index + 1}:`, {
+          bedNumber: bed.bedNumber,
+          isOccupied: bed.isOccupied,
+          guestName: bed.guestName,
+          hasGuestName: !!bed.guestName
+        });
+      });
+    }
+  }, [beds]);
+
+  // Force fresh data on component mount
+  useEffect(() => {
+    queryClient.invalidateQueries({ queryKey: ['/api/beds/detailed'] });
+  }, [queryClient]);
 
   // Fetch rooms with guests for card view
   const { data: roomsWithGuests = [], isLoading: roomsLoading } = useQuery<any[]>({
@@ -423,8 +448,10 @@ export default function BedMasterPage() {
                   </TableCell>
                   <TableCell>{getBedStatusBadge(bed)}</TableCell>
                   <TableCell>
-                    {bed.isOccupied ? (
-                      <span className="text-sm font-medium">{bed.guestName || 'Occupied'}</span>
+                    {bed.isOccupied && bed.guestName ? (
+                      <span className="text-sm font-medium">{bed.guestName}</span>
+                    ) : bed.isOccupied ? (
+                      <span className="text-sm text-orange-600">Occupied (Guest info missing)</span>
                     ) : (
                       <span className="text-muted-foreground text-sm">-</span>
                     )}

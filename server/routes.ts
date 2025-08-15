@@ -1229,24 +1229,45 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const properties = await storage.getProperties();
       const bookings = await storage.getBookings();
       
+      console.log('Fetched beds count:', beds.length);
+      console.log('Fetched bookings count:', bookings.length);
+      console.log('Active bookings:', bookings.filter((b: any) => b.status === 'active'));
+      
       // Map beds with room and property details, and occupancy status
       const bedsWithDetails = beds.map((bed: any) => {
         const room = rooms.find((r: any) => r.id === bed.roomId);
         const property = properties.find((p: any) => p.id === room?.propertyId);
         const booking = bookings.find((b: any) => b.bedId === bed.id && b.status === 'active');
         
-        return {
+        const bedDetails = {
           ...bed,
           roomNumber: room?.roomNumber || 'Unknown',
           roomType: room?.roomType || 'Unknown',
+          monthlyRent: room?.monthlyRent || null,
+          securityDeposit: room?.securityDeposit || null,
           propertyName: property?.name || 'Unknown',
+          propertyAddress: property?.address || null,
+          propertyCity: property?.city || null,
           propertyId: room?.propertyId || null,
           roomId: bed.roomId,
           isOccupied: !!booking,
           guestName: booking?.guestName || null,
           guestPhone: booking?.guestPhone || null,
+          guestEmail: booking?.guestEmail || null,
           checkInDate: booking?.checkInDate || null
         };
+        
+        // Debug log for occupied beds
+        if (booking) {
+          console.log(`Bed ${bed.bedNumber} booking details:`, {
+            bedId: bed.id,
+            guestName: booking.guestName,
+            guestPhone: booking.guestPhone,
+            status: booking.status
+          });
+        }
+        
+        return bedDetails;
       });
       
       res.json(bedsWithDetails);
