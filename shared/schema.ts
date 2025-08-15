@@ -129,6 +129,9 @@ export const bookings = pgTable("bookings", {
   refundAmount: decimal("refund_amount", { precision: 10, scale: 2 }).default('0'),
   refundReason: text("refund_reason"),
   isAdvanceDeducted: boolean("is_advance_deducted").default(false),
+  isSecurityDepositDeducted: boolean("is_security_deposit_deducted").default(false),
+  unservedNoticeDays: integer("unserved_notice_days").default(0),
+  rentForUnservedDays: decimal("rent_for_unserved_days", { precision: 10, scale: 2 }).default('0'),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
