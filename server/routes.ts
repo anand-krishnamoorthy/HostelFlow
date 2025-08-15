@@ -994,6 +994,51 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get invoices by guest name for payments
+  app.get('/api/invoices/by-name/:name', isAuthenticated, async (req, res) => {
+    try {
+      const { name } = req.params;
+      const decodedName = decodeURIComponent(name);
+      const invoices = await storage.getInvoicesByName(decodedName);
+      
+      // Include invoice items with each invoice for detailed breakdown
+      const invoicesWithItems = await Promise.all(
+        invoices.map(async (invoice: any) => {
+          const items = await storage.getInvoiceItems(invoice.id);
+          return { ...invoice, items };
+        })
+      );
+      
+      res.json(invoicesWithItems);
+    } catch (error) {
+      console.error('Error fetching invoices by name:', error);
+      res.status(500).json({ message: 'Failed to fetch invoices by name' });
+    }
+  });
+
+  // Get invoices by property with optional search term  
+  app.get('/api/invoices/by-property/:propertyId', isAuthenticated, async (req, res) => {
+    try {
+      const { propertyId } = req.params;
+      const { search } = req.query;
+      const searchTerm = search ? decodeURIComponent(search as string) : undefined;
+      const invoices = await storage.getInvoicesByPropertyWithSearch(propertyId, searchTerm);
+      
+      // Include invoice items with each invoice for detailed breakdown
+      const invoicesWithItems = await Promise.all(
+        invoices.map(async (invoice: any) => {
+          const items = await storage.getInvoiceItems(invoice.id);
+          return { ...invoice, items };
+        })
+      );
+      
+      res.json(invoicesWithItems);
+    } catch (error) {
+      console.error('Error fetching invoices by property:', error);
+      res.status(500).json({ message: 'Failed to fetch invoices by property' });
+    }
+  });
+
   app.get('/api/invoices/:id', isAuthenticated, async (req, res) => {
     try {
       const { id } = req.params;

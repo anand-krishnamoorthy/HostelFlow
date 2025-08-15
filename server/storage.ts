@@ -44,7 +44,7 @@ import {
   type InsertMessageTemplate,
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, desc, and, sql, count } from "drizzle-orm";
+import { eq, desc, and, or, sql, count, ilike } from "drizzle-orm";
 
 // Interface for storage operations
 export interface IStorage {
@@ -655,6 +655,32 @@ export class DatabaseStorage implements IStorage {
     return db.select().from(invoices)
       .where(eq(invoices.customerPhone, phone))
       .orderBy(desc(invoices.createdAt));
+  }
+
+  async getInvoicesByName(name: string): Promise<Invoice[]> {
+    return db.select().from(invoices)
+      .where(ilike(invoices.customerName, `%${name}%`))
+      .orderBy(desc(invoices.createdAt));
+  }
+
+  async getInvoicesByPropertyWithSearch(propertyId: string, searchTerm?: string): Promise<Invoice[]> {
+    let query = db.select().from(invoices)
+      .where(eq(invoices.propertyId, propertyId));
+
+    if (searchTerm) {
+      query = query.where(
+        and(
+          eq(invoices.propertyId, propertyId),
+          or(
+            ilike(invoices.customerName, `%${searchTerm}%`),
+            ilike(invoices.customerPhone, `%${searchTerm}%`),
+            ilike(invoices.invoiceNumber, `%${searchTerm}%`)
+          )
+        )
+      );
+    }
+
+    return query.orderBy(desc(invoices.createdAt));
   }
 
   async getInvoiceById(id: string): Promise<Invoice | undefined> {
