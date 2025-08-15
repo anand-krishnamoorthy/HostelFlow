@@ -90,3 +90,4 @@ Preferred communication style: Simple, everyday language.
 - **Accurate Analytics**: Fixed dashboard occupancy calculations using actual active bookings instead of unreliable counters, added total rent and vacant rent metrics
 - **Property Master Optimization**: Removed static totalRooms and totalBeds fields from properties table, now calculated dynamically from actual bed master data for accuracy
 - **Bimonthly EB Charges Support**: Added provision in meter reading screen for bimonthly fixed electricity charges separate from unit-based consumption billing
+- **Radio Button Electricity Configuration**: Replaced toggle switches with mutually exclusive radio buttons for electricity billing methods, providing four clear options: meter reading rate, room-specific rate, EB included in rent, and fixed bimonthly charges across all room forms (add, edit, bulk creation)
