@@ -35,6 +35,14 @@ export function NoticeModal({ open, onOpenChange, booking }: NoticeModalProps) {
     },
   });
 
+  // Validate notice date is not before check-in date
+  const validateNoticeDate = (noticeDate: string) => {
+    if (!booking?.checkInDate) return true;
+    const notice = new Date(noticeDate);
+    const checkIn = new Date(booking.checkInDate);
+    return notice >= checkIn;
+  };
+
   const noticeMutation = useMutation({
     mutationFn: async (data: NoticeFormData) => {
       const response = await fetch(`/api/bookings/${booking.id}/notice`, {
@@ -81,6 +89,14 @@ export function NoticeModal({ open, onOpenChange, booking }: NoticeModalProps) {
   });
 
   const onSubmit = (data: NoticeFormData) => {
+    if (!validateNoticeDate(data.noticeDate)) {
+      toast({
+        title: "Invalid Notice Date",
+        description: "Notice date cannot be before the check-in date",
+        variant: "destructive",
+      });
+      return;
+    }
     noticeMutation.mutate(data);
   };
 
@@ -148,9 +164,19 @@ export function NoticeModal({ open, onOpenChange, booking }: NoticeModalProps) {
                   <FormItem>
                     <FormLabel>Notice Date</FormLabel>
                     <FormControl>
-                      <Input type="date" {...field} data-testid="input-notice-date" />
+                      <Input 
+                        type="date" 
+                        {...field} 
+                        min={booking?.checkInDate || undefined}
+                        data-testid="input-notice-date" 
+                      />
                     </FormControl>
                     <FormMessage />
+                    {booking?.checkInDate && (
+                      <p className="text-sm text-muted-foreground">
+                        Notice date cannot be before check-in date ({booking.checkInDate})
+                      </p>
+                    )}
                   </FormItem>
                 )}
               />

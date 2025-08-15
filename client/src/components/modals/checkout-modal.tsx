@@ -203,16 +203,34 @@ export function CheckoutModal({ open, onOpenChange, booking }: CheckoutModalProp
                       <span>Less: Advance Amount:</span>
                       <span>-₹{booking?.advanceAmount || '0'}</span>
                     </div>
-                    <div className="flex items-center gap-2 text-sm text-orange-600">
+                    <div className="flex items-center gap-2 text-sm text-orange-600 bg-orange-50 p-3 rounded-md">
                       <AlertTriangle className="h-4 w-4" />
-                      <span>{prediction.reason}</span>
+                      <div>
+                        <p className="font-medium">{prediction.reason}</p>
+                        <p className="text-xs">Advance amount will be deducted from security deposit</p>
+                      </div>
                     </div>
                   </>
                 )}
+                {!prediction.deducted && (
+                  <div className="flex items-center gap-2 text-sm text-green-600 bg-green-50 p-3 rounded-md">
+                    <span className="font-medium">✓ Full refund - 30+ days notice given</span>
+                  </div>
+                )}
                 <div className="border-t pt-2 flex justify-between font-medium text-lg">
                   <span>Final Refund Amount:</span>
-                  <span className="text-green-600">₹{prediction.refund}</span>
+                  <span className={prediction.deducted ? "text-orange-600" : "text-green-600"}>
+                    ₹{prediction.refund}
+                  </span>
                 </div>
+                {prediction.deducted && (
+                  <div className="text-sm text-slate-600 bg-slate-50 p-3 rounded-md">
+                    <p className="font-medium">Refund Breakdown:</p>
+                    <p>• Security Deposit: ₹{booking?.securityDeposit}</p>
+                    <p>• Advance Deducted: -₹{booking?.advanceAmount || '0'}</p>
+                    <p className="font-medium mt-1">• Final Refund: ₹{prediction.refund}</p>
+                  </div>
+                )}
               </div>
             </CardContent>
           </Card>
