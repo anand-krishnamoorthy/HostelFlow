@@ -43,6 +43,7 @@ export function CheckoutModal({ open, onOpenChange, booking }: CheckoutModalProp
 
   const checkoutMutation = useMutation({
     mutationFn: async (data: CheckoutFormData) => {
+      if (!booking?.id) throw new Error('No booking selected');
       const response = await fetch(`/api/bookings/${booking.id}/checkout`, {
         method: 'POST',
         headers: {
@@ -93,20 +94,22 @@ export function CheckoutModal({ open, onOpenChange, booking }: CheckoutModalProp
   };
 
   const calculateDays = () => {
-    if (!booking.noticeDate) return null;
+    if (!booking?.noticeDate) return null;
     const checkoutDate = new Date(form.watch('actualCheckoutDate'));
     const noticeDate = new Date(booking.noticeDate);
     return Math.floor((checkoutDate.getTime() - noticeDate.getTime()) / (1000 * 60 * 60 * 24));
   };
 
   const predictRefund = () => {
+    if (!booking) return { refund: 0, deducted: false, reason: "No booking data" };
+    
     const days = calculateDays();
-    const deposit = parseFloat(booking.securityDeposit);
+    const deposit = parseFloat(booking.securityDeposit || '0');
     const advance = parseFloat(booking.advanceAmount || '0');
     
     if (!booking.noticeDate || (days !== null && days < 30)) {
       return {
-        refund: deposit - advance,
+        refund: Math.max(0, deposit - advance),
         deducted: true,
         reason: days !== null 
           ? `Checkout within ${days} days of notice` 
@@ -122,6 +125,10 @@ export function CheckoutModal({ open, onOpenChange, booking }: CheckoutModalProp
   };
 
   const prediction = predictRefund();
+
+  if (!booking) {
+    return null;
+  }
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
