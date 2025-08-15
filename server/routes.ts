@@ -118,6 +118,30 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get('/api/rooms/vacant', isAuthenticated, async (req, res) => {
+    try {
+      const propertyId = req.query.propertyId as string;
+      const vacantRooms = await storage.getVacantRooms(propertyId);
+      res.json(vacantRooms);
+    } catch (error) {
+      console.error("Error fetching vacant rooms:", error);
+      res.status(500).json({ message: "Failed to fetch vacant rooms" });
+    }
+  });
+
+  app.get('/api/rooms/:id', isAuthenticated, async (req, res) => {
+    try {
+      const room = await storage.getRoom(req.params.id);
+      if (!room) {
+        return res.status(404).json({ message: "Room not found" });
+      }
+      res.json(room);
+    } catch (error) {
+      console.error("Error fetching room:", error);
+      res.status(500).json({ message: "Failed to fetch room" });
+    }
+  });
+
   app.post('/api/rooms', isAuthenticated, async (req, res) => {
     try {
       const data = insertRoomSchema.parse(req.body);
@@ -202,6 +226,30 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get('/api/beds/vacant', isAuthenticated, async (req, res) => {
+    try {
+      const propertyId = req.query.propertyId as string;
+      const vacantBeds = await storage.getVacantBeds(propertyId);
+      res.json(vacantBeds);
+    } catch (error) {
+      console.error("Error fetching vacant beds:", error);
+      res.status(500).json({ message: "Failed to fetch vacant beds" });
+    }
+  });
+
+  app.get('/api/beds/:id', isAuthenticated, async (req, res) => {
+    try {
+      const bed = await storage.getBed(req.params.id);
+      if (!bed) {
+        return res.status(404).json({ message: "Bed not found" });
+      }
+      res.json(bed);
+    } catch (error) {
+      console.error("Error fetching bed:", error);
+      res.status(500).json({ message: "Failed to fetch bed" });
+    }
+  });
+
   app.post('/api/beds', isAuthenticated, async (req, res) => {
     try {
       const data = insertBedSchema.parse(req.body);
@@ -219,6 +267,31 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error creating bed:", error);
       res.status(400).json({ message: "Failed to create bed" });
+    }
+  });
+
+  app.patch('/api/beds/:id', isAuthenticated, async (req, res) => {
+    try {
+      const data = insertBedSchema.partial().parse(req.body);
+      const bed = await storage.updateBed(req.params.id, data);
+      res.json(bed);
+    } catch (error) {
+      console.error("Error updating bed:", error);
+      res.status(400).json({ message: "Failed to update bed" });
+    }
+  });
+
+  app.patch('/api/beds/:id/toggle-status', isAuthenticated, async (req, res) => {
+    try {
+      const bed = await storage.getBed(req.params.id);
+      if (!bed) {
+        return res.status(404).json({ message: "Bed not found" });
+      }
+      const updatedBed = await storage.updateBed(req.params.id, { isActive: !bed.isActive });
+      res.json(updatedBed);
+    } catch (error) {
+      console.error("Error toggling bed status:", error);
+      res.status(400).json({ message: "Failed to toggle bed status" });
     }
   });
 

@@ -17,7 +17,8 @@ import {
   LogOut,
   FileText,
   Zap,
-  MessageSquare
+  MessageSquare,
+  BedDouble
 } from "lucide-react";
 
 const navigationItems = [
@@ -44,6 +45,12 @@ const navigationItems = [
     icon: Bed,
     href: "/bed-master",
     badge: "totalBeds",
+  },
+  {
+    title: "Vacancy",
+    icon: BedDouble,
+    href: "/vacancy",
+    badge: null,
   },
   {
     title: "Leads",

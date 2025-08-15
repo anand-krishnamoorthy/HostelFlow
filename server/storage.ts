@@ -248,6 +248,80 @@ export class DatabaseStorage implements IStorage {
       ));
   }
 
+  async getVacantRooms(propertyId?: string): Promise<any[]> {
+    let whereConditions = and(
+      eq(rooms.isActive, true),
+      sql`${rooms.occupiedBeds} < ${rooms.totalBeds}`
+    );
+
+    if (propertyId) {
+      whereConditions = and(
+        eq(rooms.isActive, true),
+        eq(rooms.propertyId, propertyId),
+        sql`${rooms.occupiedBeds} < ${rooms.totalBeds}`
+      );
+    }
+
+    return await db
+      .select({
+        id: rooms.id,
+        propertyId: rooms.propertyId,
+        roomNumber: rooms.roomNumber,
+        roomType: rooms.roomType,
+        totalBeds: rooms.totalBeds,
+        occupiedBeds: rooms.occupiedBeds,
+        availableBeds: sql<number>`${rooms.totalBeds} - ${rooms.occupiedBeds}`,
+        monthlyRent: rooms.monthlyRent,
+        securityDeposit: rooms.securityDeposit,
+        amenities: rooms.amenities,
+        isActive: rooms.isActive,
+        propertyName: properties.name,
+        propertyAddress: properties.address
+      })
+      .from(rooms)
+      .leftJoin(properties, eq(rooms.propertyId, properties.id))
+      .where(whereConditions)
+      .orderBy(properties.name, rooms.roomNumber);
+  }
+
+  async getVacantBeds(propertyId?: string): Promise<any[]> {
+    let whereConditions = and(
+      eq(beds.isOccupied, false),
+      eq(beds.isActive, true),
+      eq(rooms.isActive, true)
+    );
+
+    if (propertyId) {
+      whereConditions = and(
+        eq(beds.isOccupied, false),
+        eq(beds.isActive, true),
+        eq(rooms.isActive, true),
+        eq(rooms.propertyId, propertyId)
+      );
+    }
+
+    return await db
+      .select({
+        id: beds.id,
+        roomId: beds.roomId,
+        bedNumber: beds.bedNumber,
+        isOccupied: beds.isOccupied,
+        isActive: beds.isActive,
+        roomNumber: rooms.roomNumber,
+        roomType: rooms.roomType,
+        monthlyRent: rooms.monthlyRent,
+        securityDeposit: rooms.securityDeposit,
+        propertyId: rooms.propertyId,
+        propertyName: properties.name,
+        propertyAddress: properties.address
+      })
+      .from(beds)
+      .leftJoin(rooms, eq(beds.roomId, rooms.id))
+      .leftJoin(properties, eq(rooms.propertyId, properties.id))
+      .where(whereConditions)
+      .orderBy(properties.name, rooms.roomNumber, beds.bedNumber);
+  }
+
   // Note: initializeBedsForRoom removed - beds are now created automatically during room creation
   
   // Lead operations
