@@ -180,7 +180,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post('/api/rooms/bulk', isAuthenticated, async (req, res) => {
     try {
-      const { propertyId, numberOfRooms, roomType, monthlyRent, securityDeposit, amenities, electricityIncluded, electricityRatePerUnit } = req.body;
+      const { propertyId, roomConfigurations, amenities } = req.body;
       
       // Get property to generate room numbers
       const property = await storage.getProperty(propertyId);

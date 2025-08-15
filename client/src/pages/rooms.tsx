@@ -34,7 +34,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { Plus, Bed, Users, DollarSign, Home, Zap, Edit, ToggleLeft, ToggleRight } from 'lucide-react';
+import { Plus, Bed, Users, DollarSign, Home, Zap, Edit, ToggleLeft, ToggleRight, X } from 'lucide-react';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Switch } from '@/components/ui/switch';
 import { useForm } from 'react-hook-form';
@@ -58,13 +58,15 @@ const formSchema = z.object({
 
 const bulkFormSchema = z.object({
   propertyId: z.string().min(1, "Property is required"),
-  numberOfRooms: z.number().min(1, "Must create at least 1 room").max(50, "Maximum 50 rooms allowed"),
-  roomType: z.string().min(1, "Room type is required"),
-  monthlyRent: z.number().min(0, "Rent must be positive"),
-  securityDeposit: z.number().min(0, "Security deposit must be positive"),
+  roomConfigurations: z.array(z.object({
+    roomType: z.string().min(1, "Room type is required"),
+    count: z.number().min(1, "Count must be at least 1").max(20, "Cannot create more than 20 rooms of same type at once"),
+    monthlyRent: z.number().min(0, "Monthly rent must be non-negative"),
+    securityDeposit: z.number().min(0, "Security deposit must be non-negative"),
+    electricityIncluded: z.boolean().default(false),
+    electricityRatePerUnit: z.number().min(0, "Electricity rate must be non-negative").default(0),
+  })).min(1, "At least one room configuration is required"),
   amenities: z.array(z.string()).default([]),
-  electricityIncluded: z.boolean().default(false),
-  electricityRatePerUnit: z.number().min(0, "Rate must be positive").default(0),
 });
 
 const AVAILABLE_AMENITIES = [
@@ -137,13 +139,17 @@ export default function RoomsPage() {
     resolver: zodResolver(bulkFormSchema),
     defaultValues: {
       propertyId: '',
-      numberOfRooms: 1,
-      roomType: '',
-      monthlyRent: 0,
-      securityDeposit: 0,
+      roomConfigurations: [
+        {
+          roomType: '',
+          count: 1,
+          monthlyRent: 0,
+          securityDeposit: 0,
+          electricityIncluded: false,
+          electricityRatePerUnit: 0,
+        }
+      ],
       amenities: [],
-      electricityIncluded: false,
-      electricityRatePerUnit: 0,
     },
   });
 
@@ -229,6 +235,8 @@ export default function RoomsPage() {
 
   const bulkCreateMutation = useMutation({
     mutationFn: async (data: BulkFormData) => {
+      const totalRooms = data.roomConfigurations.reduce((sum, config) => sum + config.count, 0);
+      console.log('Submitting bulk creation:', { propertyId: data.propertyId, totalConfigurations: data.roomConfigurations.length, totalRooms });
       const response = await apiRequest('POST', '/api/rooms/bulk', data);
       return response;
     },
@@ -236,16 +244,30 @@ export default function RoomsPage() {
       queryClient.invalidateQueries({ queryKey: ['/api/rooms'] });
       queryClient.invalidateQueries({ queryKey: ['/api/properties'] });
       setIsBulkDialogOpen(false);
-      bulkForm.reset();
+      bulkForm.reset({
+        propertyId: '',
+        roomConfigurations: [
+          {
+            roomType: '',
+            count: 1,
+            monthlyRent: 0,
+            securityDeposit: 0,
+            electricityIncluded: false,
+            electricityRatePerUnit: 0,
+          }
+        ],
+        amenities: [],
+      });
       toast({
         title: "Success",
         description: `${data.message}`,
       });
     },
-    onError: () => {
+    onError: (error: any) => {
+      console.error('Error creating bulk rooms:', error);
       toast({
         title: "Error",
-        description: "Failed to create rooms",
+        description: error?.message || "Failed to create rooms",
         variant: "destructive",
       });
     },
@@ -724,123 +746,226 @@ export default function RoomsPage() {
           </DialogHeader>
           <Form {...bulkForm}>
             <form onSubmit={bulkForm.handleSubmit(handleBulkSubmit)} className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
-                <FormField
-                  control={bulkForm.control}
-                  name="propertyId"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Property</FormLabel>
-                      <Select onValueChange={field.onChange} value={field.value}>
-                        <FormControl>
-                          <SelectTrigger data-testid="select-bulk-property">
-                            <SelectValue placeholder="Select a property" />
-                          </SelectTrigger>
-                        </FormControl>
-                        <SelectContent>
-                          {properties.map((property) => (
-                            <SelectItem key={property.id} value={property.id}>
-                              {property.name}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={bulkForm.control}
-                  name="numberOfRooms"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Number of Rooms</FormLabel>
-                      <FormControl>
-                        <Input
-                          type="number"
-                          min="1"
-                          max="50"
-                          {...field}
-                          onChange={(e) => field.onChange(parseInt(e.target.value) || 1)}
-                          data-testid="input-number-of-rooms"
-                        />
-                      </FormControl>
-                      <p className="text-xs text-gray-600">
-                        Room numbers will be auto-generated (e.g., ABCR1, ABCR2, etc.)
-                      </p>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </div>
-
               <FormField
                 control={bulkForm.control}
-                name="roomType"
+                name="propertyId"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Room Type</FormLabel>
+                    <FormLabel>Property</FormLabel>
                     <Select onValueChange={field.onChange} value={field.value}>
                       <FormControl>
-                        <SelectTrigger data-testid="select-bulk-room-type">
-                          <SelectValue placeholder="Select room type" />
+                        <SelectTrigger data-testid="select-bulk-property">
+                          <SelectValue placeholder="Select a property" />
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        <SelectItem value="single">Single (1 bed)</SelectItem>
-                        <SelectItem value="double">Double (2 beds)</SelectItem>
-                        <SelectItem value="triple">Triple (3 beds)</SelectItem>
-                        <SelectItem value="quad">Quad (4 beds)</SelectItem>
-                        <SelectItem value="quintuple">Quintuple (5 beds)</SelectItem>
+                        {properties.map((property) => (
+                          <SelectItem key={property.id} value={property.id}>
+                            {property.name}
+                          </SelectItem>
+                        ))}
                       </SelectContent>
                     </Select>
                     <p className="text-xs text-gray-600">
-                      Beds will be automatically created based on room type
+                      Room numbers will be auto-generated (e.g., ABCR1, ABCR2, etc.)
                     </p>
                     <FormMessage />
                   </FormItem>
                 )}
               />
 
-              <div className="grid grid-cols-2 gap-4">
-                <FormField
-                  control={bulkForm.control}
-                  name="monthlyRent"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Monthly Rent (₹)</FormLabel>
-                      <FormControl>
-                        <Input
-                          type="number"
-                          min="0"
-                          {...field}
-                          onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
-                          data-testid="input-bulk-monthly-rent"
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={bulkForm.control}
-                  name="securityDeposit"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Security Deposit (₹)</FormLabel>
-                      <FormControl>
-                        <Input
-                          type="number"
-                          min="0"
-                          {...field}
-                          onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
-                          data-testid="input-bulk-security-deposit"
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+              {/* Room Configurations */}
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-lg font-medium">Room Configurations</h3>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      const current = bulkForm.getValues('roomConfigurations');
+                      bulkForm.setValue('roomConfigurations', [
+                        ...current,
+                        {
+                          roomType: '',
+                          count: 1,
+                          monthlyRent: 0,
+                          securityDeposit: 0,
+                          electricityIncluded: false,
+                          electricityRatePerUnit: 0,
+                        }
+                      ]);
+                    }}
+                    data-testid="button-add-room-config"
+                  >
+                    <Plus className="h-4 w-4 mr-2" />
+                    Add Room Type
+                  </Button>
+                </div>
+
+                {bulkForm.watch('roomConfigurations')?.map((_, index) => (
+                  <div key={index} className="border rounded-lg p-4 space-y-4">
+                    <div className="flex items-center justify-between">
+                      <h4 className="font-medium">Configuration {index + 1}</h4>
+                      {bulkForm.watch('roomConfigurations').length > 1 && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => {
+                            const current = bulkForm.getValues('roomConfigurations');
+                            current.splice(index, 1);
+                            bulkForm.setValue('roomConfigurations', current);
+                          }}
+                          data-testid={`button-remove-config-${index}`}
+                        >
+                          Remove
+                        </Button>
+                      )}
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-4">
+                      <FormField
+                        control={bulkForm.control}
+                        name={`roomConfigurations.${index}.roomType`}
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Room Type</FormLabel>
+                            <Select onValueChange={field.onChange} value={field.value}>
+                              <FormControl>
+                                <SelectTrigger data-testid={`select-room-type-${index}`}>
+                                  <SelectValue placeholder="Select room type" />
+                                </SelectTrigger>
+                              </FormControl>
+                              <SelectContent>
+                                <SelectItem value="single">Single (1 bed)</SelectItem>
+                                <SelectItem value="double">Double (2 beds)</SelectItem>
+                                <SelectItem value="triple">Triple (3 beds)</SelectItem>
+                                <SelectItem value="quad">Quad (4 beds)</SelectItem>
+                                <SelectItem value="quintuple">Quintuple (5 beds)</SelectItem>
+                              </SelectContent>
+                            </Select>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                      <FormField
+                        control={bulkForm.control}
+                        name={`roomConfigurations.${index}.count`}
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Number of Rooms</FormLabel>
+                            <FormControl>
+                              <Input
+                                type="number"
+                                min="1"
+                                max="20"
+                                {...field}
+                                onChange={(e) => field.onChange(parseInt(e.target.value) || 1)}
+                                data-testid={`input-room-count-${index}`}
+                              />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-4">
+                      <FormField
+                        control={bulkForm.control}
+                        name={`roomConfigurations.${index}.monthlyRent`}
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Monthly Rent (₹)</FormLabel>
+                            <FormControl>
+                              <Input
+                                type="number"
+                                min="0"
+                                {...field}
+                                onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
+                                data-testid={`input-monthly-rent-${index}`}
+                              />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                      <FormField
+                        control={bulkForm.control}
+                        name={`roomConfigurations.${index}.securityDeposit`}
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Security Deposit (₹)</FormLabel>
+                            <FormControl>
+                              <Input
+                                type="number"
+                                min="0"
+                                {...field}
+                                onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
+                                data-testid={`input-security-deposit-${index}`}
+                              />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    </div>
+
+                    <div className="border rounded-lg p-3 space-y-3">
+                      <div className="flex items-center gap-2">
+                        <Zap className="h-4 w-4 text-orange-600" />
+                        <h5 className="font-medium text-sm">Electricity Configuration</h5>
+                      </div>
+                      
+                      <FormField
+                        control={bulkForm.control}
+                        name={`roomConfigurations.${index}.electricityIncluded`}
+                        render={({ field }) => (
+                          <FormItem className="flex items-center justify-between space-y-0">
+                            <div className="space-y-1">
+                              <FormLabel className="text-sm font-medium">Use room electricity rate</FormLabel>
+                              <p className="text-xs text-gray-600">
+                                Override meter reading rate with room-specific rate
+                              </p>
+                            </div>
+                            <FormControl>
+                              <Switch
+                                checked={field.value}
+                                onCheckedChange={field.onChange}
+                                data-testid={`switch-electricity-${index}`}
+                              />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+
+                      <FormField
+                        control={bulkForm.control}
+                        name={`roomConfigurations.${index}.electricityRatePerUnit`}
+                        render={({ field }) => (
+                          <FormItem className={`transition-opacity duration-200 ${!bulkForm.watch(`roomConfigurations.${index}.electricityIncluded`) ? 'opacity-50' : ''}`}>
+                            <FormLabel>Electricity Rate per Unit (₹/kWh)</FormLabel>
+                            <FormControl>
+                              <Input
+                                {...field}
+                                type="number"
+                                min="0"
+                                step="0.5"
+                                disabled={!bulkForm.watch(`roomConfigurations.${index}.electricityIncluded`)}
+                                onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
+                                data-testid={`input-electricity-rate-${index}`}
+                                placeholder="e.g., 8.5"
+                              />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    </div>
+                  </div>
+                ))}
               </div>
 
               <FormField
@@ -882,61 +1007,7 @@ export default function RoomsPage() {
                 )}
               />
 
-              <div className="border rounded-lg p-4 space-y-4">
-                <div className="flex items-center gap-2">
-                  <Zap className="h-4 w-4 text-orange-600" />
-                  <h3 className="font-medium text-sm">Electricity Configuration</h3>
-                </div>
-                
-                <FormField
-                  control={bulkForm.control}
-                  name="electricityIncluded"
-                  render={({ field }) => (
-                    <FormItem className="flex items-center justify-between space-y-0">
-                      <div className="space-y-1">
-                        <FormLabel className="text-sm font-medium">Use room electricity rate</FormLabel>
-                        <p className="text-xs text-gray-600">
-                          Override meter reading rate with room-specific rate for billing
-                        </p>
-                      </div>
-                      <FormControl>
-                        <Switch
-                          checked={field.value}
-                          onCheckedChange={field.onChange}
-                          data-testid="switch-bulk-electricity-included"
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
 
-                <FormField
-                  control={bulkForm.control}
-                  name="electricityRatePerUnit"
-                  render={({ field }) => (
-                    <FormItem className={`transition-opacity duration-200 ${!bulkForm.watch('electricityIncluded') ? 'opacity-50' : ''}`}>
-                      <FormLabel>Electricity Rate per Unit (₹/kWh)</FormLabel>
-                      <FormControl>
-                        <Input
-                          {...field}
-                          type="number"
-                          min="0"
-                          step="0.5"
-                          disabled={!bulkForm.watch('electricityIncluded')}
-                          onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
-                          data-testid="input-bulk-electricity-rate"
-                          placeholder="e.g., 8.5"
-                        />
-                      </FormControl>
-                      <p className="text-xs text-gray-600">
-                        Rate to override meter reading rate for this room's billing
-                      </p>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </div>
 
               <div className="flex justify-end space-x-2">
                 <Button
