@@ -125,10 +125,7 @@ export default function Properties() {
   }
 
   return (
-    <div className="flex h-screen bg-slate-50">
-      <Sidebar />
-
-      <main className="flex-1 overflow-y-auto">
+    <main className="flex-1 overflow-y-auto">
         <Header
           title="Properties"
           subtitle="Manage your hostel properties and room configurations"
@@ -431,7 +428,6 @@ export default function Properties() {
             </div>
           )}
         </div>
-      </main>
-    </div>
+    </main>
   );
 }
