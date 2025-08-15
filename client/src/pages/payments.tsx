@@ -103,7 +103,8 @@ export default function Payments() {
   }
 
   return (
-    <main className="flex-1 overflow-y-auto">
+    <div>
+      <main className="flex-1 overflow-y-auto">
         <Header 
           title="Payment Management"
           subtitle="Track rent collections, deposits, and all payment transactions"

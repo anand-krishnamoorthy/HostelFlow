@@ -121,7 +121,8 @@ export default function Complaints() {
   }
 
   return (
-    <main className="flex-1 overflow-y-auto">
+    <div>
+      <main className="flex-1 overflow-y-auto">
         <Header 
           title="Complaint Management"
           subtitle="Track and resolve guest complaints and maintenance issues"

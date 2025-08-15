@@ -146,7 +146,8 @@ export default function Bookings() {
   }
 
   return (
-    <main className="flex-1 overflow-y-auto">
+    <div>
+      <main className="flex-1 overflow-y-auto">
         <Header 
           title="Bookings & Check-ins"
           subtitle="Manage guest bookings, check-ins, and check-outs"

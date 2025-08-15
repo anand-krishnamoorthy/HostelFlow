@@ -166,7 +166,8 @@ export default function Leads() {
   }
 
   return (
-    <main className="flex-1 overflow-y-auto">
+    <div>
+      <main className="flex-1 overflow-y-auto">
         <Header 
           title="Leads Management"
           subtitle="Track and manage your leads through the conversion pipeline"
