@@ -129,6 +129,46 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Rooms with guest details endpoint for card view
+  app.get('/api/rooms/with-guests', isAuthenticated, async (req, res) => {
+    try {
+      const rooms = await storage.getRooms();
+      const properties = await storage.getProperties();
+      const bookings = await storage.getBookings();
+      const beds = await storage.getBeds();
+      
+      // Map rooms with their guests and property details
+      const roomsWithGuests = rooms.map((room: any) => {
+        const property = properties.find((p: any) => p.id === room.propertyId);
+        const roomBookings = bookings.filter((b: any) => b.roomId === room.id && b.status === 'active');
+        const roomBeds = beds.filter((b: any) => b.roomId === room.id);
+        
+        return {
+          ...room,
+          propertyName: property?.name || 'Unknown',
+          property: property,
+          guests: roomBookings.map((booking: any) => ({
+            name: booking.guestName,
+            phone: booking.guestPhone,
+            email: booking.guestEmail,
+            checkInDate: booking.checkInDate,
+            bedId: booking.bedId,
+            bedNumber: beds.find((b: any) => b.id === booking.bedId)?.bedNumber || 'Unknown'
+          })),
+          totalBeds: room.totalBeds,
+          occupiedBeds: roomBookings.length,
+          availableBeds: room.totalBeds - roomBookings.length,
+          occupancyRate: room.totalBeds > 0 ? Math.round((roomBookings.length / room.totalBeds) * 100) : 0
+        };
+      });
+      
+      res.json(roomsWithGuests);
+    } catch (error) {
+      console.error('Error fetching rooms with guests:', error);
+      res.status(500).json({ message: 'Failed to fetch rooms with guests' });
+    }
+  });
+
   app.get('/api/rooms/:id', isAuthenticated, async (req, res) => {
     try {
       const room = await storage.getRoom(req.params.id);
@@ -1213,46 +1253,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Error fetching detailed beds:', error);
       res.status(500).json({ message: 'Failed to fetch detailed beds' });
-    }
-  });
-
-  // Rooms with guest details endpoint for card view
-  app.get('/api/rooms/with-guests', isAuthenticated, async (req, res) => {
-    try {
-      const rooms = await storage.getRooms();
-      const properties = await storage.getProperties();
-      const bookings = await storage.getBookings();
-      const beds = await storage.getBeds();
-      
-      // Map rooms with their guests and property details
-      const roomsWithGuests = rooms.map((room: any) => {
-        const property = properties.find((p: any) => p.id === room.propertyId);
-        const roomBookings = bookings.filter((b: any) => b.roomId === room.id && b.status === 'active');
-        const roomBeds = beds.filter((b: any) => b.roomId === room.id);
-        
-        return {
-          ...room,
-          propertyName: property?.name || 'Unknown',
-          property: property,
-          guests: roomBookings.map((booking: any) => ({
-            name: booking.guestName,
-            phone: booking.guestPhone,
-            email: booking.guestEmail,
-            checkInDate: booking.checkInDate,
-            bedId: booking.bedId,
-            bedNumber: beds.find((b: any) => b.id === booking.bedId)?.bedNumber || 'Unknown'
-          })),
-          totalBeds: room.totalBeds,
-          occupiedBeds: roomBookings.length,
-          availableBeds: room.totalBeds - roomBookings.length,
-          occupancyRate: room.totalBeds > 0 ? Math.round((roomBookings.length / room.totalBeds) * 100) : 0
-        };
-      });
-      
-      res.json(roomsWithGuests);
-    } catch (error) {
-      console.error('Error fetching rooms with guests:', error);
-      res.status(500).json({ message: 'Failed to fetch rooms with guests' });
     }
   });
 
