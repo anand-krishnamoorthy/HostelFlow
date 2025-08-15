@@ -48,12 +48,6 @@ const navigationItems = [
     badge: "totalBeds",
   },
   {
-    title: "Bed Transfers",
-    icon: ArrowRightLeft,
-    href: "/bed-transfers",
-    badge: null,
-  },
-  {
     title: "Vacancy",
     icon: BedDouble,
     href: "/vacancy",
@@ -69,6 +63,12 @@ const navigationItems = [
     title: "Bookings",
     icon: CalendarCheck,
     href: "/bookings",
+    badge: null,
+  },
+  {
+    title: "Bed Transfers",
+    icon: ArrowRightLeft,
+    href: "/bed-transfers",
     badge: null,
   },
   {
