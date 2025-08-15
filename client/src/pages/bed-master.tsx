@@ -34,7 +34,7 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form';
-import { Bed, Plus, Search, Filter, Users, Home, Building, Grid, List, Phone, Calendar } from 'lucide-react';
+import { Bed, Plus, Search, Filter, Users, Home, Building, Grid, List, Phone, Calendar, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -71,6 +71,8 @@ export default function BedMasterPage() {
   const [selectedRoom, setSelectedRoom] = useState<string>('all');
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [viewType, setViewType] = useState<'table' | 'cards'>('table');
+  const [currentPage, setCurrentPage] = useState(1);
+  const [itemsPerPage, setItemsPerPage] = useState(25);
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
@@ -150,6 +152,26 @@ export default function BedMasterPage() {
 
     return matchesSearch && matchesProperty && matchesRoom && matchesStatus;
   });
+
+  // Pagination calculations
+  const totalPages = Math.ceil(filteredBeds.length / itemsPerPage);
+  const startIndex = (currentPage - 1) * itemsPerPage;
+  const endIndex = startIndex + itemsPerPage;
+  const paginatedBeds = filteredBeds.slice(startIndex, endIndex);
+
+  // Reset to page 1 when filters change
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchTerm, selectedProperty, selectedRoom, statusFilter]);
+
+  const handlePageChange = (page: number) => {
+    setCurrentPage(page);
+  };
+
+  const handleItemsPerPageChange = (items: string) => {
+    setItemsPerPage(parseInt(items));
+    setCurrentPage(1);
+  };
 
   // Get rooms for the selected property
   const filteredRooms = selectedProperty === 'all' 
@@ -398,8 +420,23 @@ export default function BedMasterPage() {
       {viewType === 'table' ? (
         // Beds Table
         <Card>
-          <CardHeader>
+          <CardHeader className="flex flex-row items-center justify-between">
             <CardTitle>All Beds ({filteredBeds.length})</CardTitle>
+            <div className="flex items-center gap-2">
+              <span className="text-sm text-muted-foreground">Show:</span>
+              <Select value={itemsPerPage.toString()} onValueChange={handleItemsPerPageChange}>
+                <SelectTrigger className="w-20" data-testid="select-items-per-page">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="10">10</SelectItem>
+                  <SelectItem value="25">25</SelectItem>
+                  <SelectItem value="50">50</SelectItem>
+                  <SelectItem value="100">100</SelectItem>
+                </SelectContent>
+              </Select>
+              <span className="text-sm text-muted-foreground">per page</span>
+            </div>
           </CardHeader>
           <CardContent>
             <Table>
@@ -415,7 +452,7 @@ export default function BedMasterPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filteredBeds.map((bed) => (
+              {paginatedBeds.map((bed) => (
                 <TableRow key={bed.id} data-testid={`row-bed-${bed.id}`}>
                   <TableCell className="font-medium">{bed.bedNumber}</TableCell>
                   <TableCell>{bed.propertyName || 'Unknown'}</TableCell>
@@ -440,7 +477,7 @@ export default function BedMasterPage() {
                   </TableCell>
                 </TableRow>
               ))}
-              {filteredBeds.length === 0 && (
+              {paginatedBeds.length === 0 && (
                 <TableRow>
                   <TableCell colSpan={7} className="text-center py-8">
                     <div className="text-muted-foreground">
@@ -453,29 +490,112 @@ export default function BedMasterPage() {
               )}
             </TableBody>
           </Table>
+
+          {/* Pagination Controls */}
+          {filteredBeds.length > 0 && (
+            <div className="flex items-center justify-between mt-4">
+              <div className="text-sm text-muted-foreground">
+                Showing {startIndex + 1} to {Math.min(endIndex, filteredBeds.length)} of {filteredBeds.length} beds
+              </div>
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => handlePageChange(currentPage - 1)}
+                  disabled={currentPage === 1}
+                  data-testid="button-prev-page"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                  Previous
+                </Button>
+                
+                <div className="flex items-center gap-1">
+                  {Array.from({ length: totalPages }, (_, i) => i + 1)
+                    .filter(page => {
+                      // Show first page, last page, current page, and 2 pages around current
+                      return page === 1 || 
+                             page === totalPages || 
+                             Math.abs(page - currentPage) <= 2;
+                    })
+                    .map((page, index, arr) => {
+                      // Add ellipsis if there's a gap
+                      const showEllipsis = index > 0 && page - arr[index - 1] > 1;
+                      return (
+                        <div key={page} className="flex items-center">
+                          {showEllipsis && (
+                            <span className="px-2 py-1 text-sm text-muted-foreground">...</span>
+                          )}
+                          <Button
+                            variant={currentPage === page ? "default" : "outline"}
+                            size="sm"
+                            onClick={() => handlePageChange(page)}
+                            data-testid={`button-page-${page}`}
+                            className="min-w-[32px]"
+                          >
+                            {page}
+                          </Button>
+                        </div>
+                      );
+                    })}
+                </div>
+
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => handlePageChange(currentPage + 1)}
+                  disabled={currentPage === totalPages}
+                  data-testid="button-next-page"
+                >
+                  Next
+                  <ChevronRight className="h-4 w-4" />
+                </Button>
+              </div>
+            </div>
+          )}
         </CardContent>
       </Card>
       ) : (
         // Room Cards View
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {roomsWithGuests
-            .filter((room: any) => {
-              if (selectedProperty !== 'all' && room.propertyId !== selectedProperty) return false;
-              
-              // Filter by search term
-              if (searchTerm) {
-                const searchLower = searchTerm.toLowerCase();
-                const matchesRoom = room.roomNumber?.toLowerCase().includes(searchLower);
-                const matchesProperty = room.propertyName?.toLowerCase().includes(searchLower);
-                const matchesGuest = room.guests?.some((guest: any) => 
-                  guest.name?.toLowerCase().includes(searchLower) ||
-                  guest.phone?.includes(searchTerm)
-                );
-                if (!matchesRoom && !matchesProperty && !matchesGuest) return false;
-              }
-              
-              return true;
-            })
+        <div className="space-y-6">
+          <div className="flex items-center justify-between">
+            <h2 className="text-xl font-semibold">Room Overview</h2>
+            <div className="flex items-center gap-2">
+              <span className="text-sm text-muted-foreground">Show:</span>
+              <Select value={itemsPerPage.toString()} onValueChange={handleItemsPerPageChange}>
+                <SelectTrigger className="w-20" data-testid="select-cards-items-per-page">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="6">6</SelectItem>
+                  <SelectItem value="12">12</SelectItem>
+                  <SelectItem value="24">24</SelectItem>
+                  <SelectItem value="48">48</SelectItem>
+                </SelectContent>
+              </Select>
+              <span className="text-sm text-muted-foreground">per page</span>
+            </div>
+          </div>
+          
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {roomsWithGuests
+              .filter((room: any) => {
+                if (selectedProperty !== 'all' && room.propertyId !== selectedProperty) return false;
+                
+                // Filter by search term
+                if (searchTerm) {
+                  const searchLower = searchTerm.toLowerCase();
+                  const matchesRoom = room.roomNumber?.toLowerCase().includes(searchLower);
+                  const matchesProperty = room.propertyName?.toLowerCase().includes(searchLower);
+                  const matchesGuest = room.guests?.some((guest: any) => 
+                    guest.name?.toLowerCase().includes(searchLower) ||
+                    guest.phone?.includes(searchTerm)
+                  );
+                  if (!matchesRoom && !matchesProperty && !matchesGuest) return false;
+                }
+                
+                return true;
+              })
+              .slice(startIndex, endIndex)
             .map((room: any) => (
               <Card key={room.id} className="hover:shadow-md transition-shadow" data-testid={`card-room-${room.id}`}>
                 <CardHeader className="pb-3">
@@ -537,6 +657,9 @@ export default function BedMasterPage() {
               </Card>
             ))}
           
+          </div>
+          
+          {/* Empty state for card view */}
           {roomsWithGuests.filter((room: any) => {
             if (selectedProperty !== 'all' && room.propertyId !== selectedProperty) return false;
             if (searchTerm) {
@@ -551,11 +674,150 @@ export default function BedMasterPage() {
             }
             return true;
           }).length === 0 && (
-            <div className="col-span-full text-center py-8">
+            <div className="text-center py-8">
               <div className="text-muted-foreground">
                 {searchTerm || selectedProperty !== 'all'
                   ? 'No rooms found matching your filters.'
                   : 'No rooms found.'}
+              </div>
+            </div>
+          )}
+
+          {/* Pagination Controls for Card View */}
+          {roomsWithGuests.filter((room: any) => {
+            if (selectedProperty !== 'all' && room.propertyId !== selectedProperty) return false;
+            if (searchTerm) {
+              const searchLower = searchTerm.toLowerCase();
+              const matchesRoom = room.roomNumber?.toLowerCase().includes(searchLower);
+              const matchesProperty = room.propertyName?.toLowerCase().includes(searchLower);
+              const matchesGuest = room.guests?.some((guest: any) => 
+                guest.name?.toLowerCase().includes(searchLower) ||
+                guest.phone?.includes(searchTerm)
+              );
+              if (!matchesRoom && !matchesProperty && !matchesGuest) return false;
+            }
+            return true;
+          }).length > 0 && (
+            <div className="flex items-center justify-between mt-6">
+              <div className="text-sm text-muted-foreground">
+                Showing {startIndex + 1} to {Math.min(endIndex, roomsWithGuests.filter((room: any) => {
+                  if (selectedProperty !== 'all' && room.propertyId !== selectedProperty) return false;
+                  if (searchTerm) {
+                    const searchLower = searchTerm.toLowerCase();
+                    const matchesRoom = room.roomNumber?.toLowerCase().includes(searchLower);
+                    const matchesProperty = room.propertyName?.toLowerCase().includes(searchLower);
+                    const matchesGuest = room.guests?.some((guest: any) => 
+                      guest.name?.toLowerCase().includes(searchLower) ||
+                      guest.phone?.includes(searchTerm)
+                    );
+                    if (!matchesRoom && !matchesProperty && !matchesGuest) return false;
+                  }
+                  return true;
+                }).length)} of {roomsWithGuests.filter((room: any) => {
+                  if (selectedProperty !== 'all' && room.propertyId !== selectedProperty) return false;
+                  if (searchTerm) {
+                    const searchLower = searchTerm.toLowerCase();
+                    const matchesRoom = room.roomNumber?.toLowerCase().includes(searchLower);
+                    const matchesProperty = room.propertyName?.toLowerCase().includes(searchLower);
+                    const matchesGuest = room.guests?.some((guest: any) => 
+                      guest.name?.toLowerCase().includes(searchLower) ||
+                      guest.phone?.includes(searchTerm)
+                    );
+                    if (!matchesRoom && !matchesProperty && !matchesGuest) return false;
+                  }
+                  return true;
+                }).length} rooms
+              </div>
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => handlePageChange(currentPage - 1)}
+                  disabled={currentPage === 1}
+                  data-testid="button-cards-prev-page"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                  Previous
+                </Button>
+                
+                <div className="flex items-center gap-1">
+                  {Array.from({ length: Math.ceil(roomsWithGuests.filter((room: any) => {
+                    if (selectedProperty !== 'all' && room.propertyId !== selectedProperty) return false;
+                    if (searchTerm) {
+                      const searchLower = searchTerm.toLowerCase();
+                      const matchesRoom = room.roomNumber?.toLowerCase().includes(searchLower);
+                      const matchesProperty = room.propertyName?.toLowerCase().includes(searchLower);
+                      const matchesGuest = room.guests?.some((guest: any) => 
+                        guest.name?.toLowerCase().includes(searchLower) ||
+                        guest.phone?.includes(searchTerm)
+                      );
+                      if (!matchesRoom && !matchesProperty && !matchesGuest) return false;
+                    }
+                    return true;
+                  }).length / itemsPerPage) }, (_, i) => i + 1)
+                    .filter(page => {
+                      const totalPagesForCards = Math.ceil(roomsWithGuests.filter((room: any) => {
+                        if (selectedProperty !== 'all' && room.propertyId !== selectedProperty) return false;
+                        if (searchTerm) {
+                          const searchLower = searchTerm.toLowerCase();
+                          const matchesRoom = room.roomNumber?.toLowerCase().includes(searchLower);
+                          const matchesProperty = room.propertyName?.toLowerCase().includes(searchLower);
+                          const matchesGuest = room.guests?.some((guest: any) => 
+                            guest.name?.toLowerCase().includes(searchLower) ||
+                            guest.phone?.includes(searchTerm)
+                          );
+                          if (!matchesRoom && !matchesProperty && !matchesGuest) return false;
+                        }
+                        return true;
+                      }).length / itemsPerPage);
+                      return page === 1 || 
+                             page === totalPagesForCards || 
+                             Math.abs(page - currentPage) <= 2;
+                    })
+                    .map((page, index, arr) => {
+                      const showEllipsis = index > 0 && page - arr[index - 1] > 1;
+                      return (
+                        <div key={page} className="flex items-center">
+                          {showEllipsis && (
+                            <span className="px-2 py-1 text-sm text-muted-foreground">...</span>
+                          )}
+                          <Button
+                            variant={currentPage === page ? "default" : "outline"}
+                            size="sm"
+                            onClick={() => handlePageChange(page)}
+                            data-testid={`button-cards-page-${page}`}
+                            className="min-w-[32px]"
+                          >
+                            {page}
+                          </Button>
+                        </div>
+                      );
+                    })}
+                </div>
+
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => handlePageChange(currentPage + 1)}
+                  disabled={currentPage === Math.ceil(roomsWithGuests.filter((room: any) => {
+                    if (selectedProperty !== 'all' && room.propertyId !== selectedProperty) return false;
+                    if (searchTerm) {
+                      const searchLower = searchTerm.toLowerCase();
+                      const matchesRoom = room.roomNumber?.toLowerCase().includes(searchLower);
+                      const matchesProperty = room.propertyName?.toLowerCase().includes(searchLower);
+                      const matchesGuest = room.guests?.some((guest: any) => 
+                        guest.name?.toLowerCase().includes(searchLower) ||
+                        guest.phone?.includes(searchTerm)
+                      );
+                      if (!matchesRoom && !matchesProperty && !matchesGuest) return false;
+                    }
+                    return true;
+                  }).length / itemsPerPage)}
+                  data-testid="button-cards-next-page"
+                >
+                  Next
+                  <ChevronRight className="h-4 w-4" />
+                </Button>
               </div>
             </div>
           )}
