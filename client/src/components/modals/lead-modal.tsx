@@ -71,7 +71,7 @@ export function LeadModal({ open, onOpenChange }: LeadModalProps) {
       onOpenChange(false);
       form.reset();
     },
-    onError: (error: Error) => {
+    onError: (error: any) => {
       if (isUnauthorizedError(error)) {
         toast({
           title: "Unauthorized",
@@ -83,6 +83,21 @@ export function LeadModal({ open, onOpenChange }: LeadModalProps) {
         }, 500);
         return;
       }
+      
+      // Handle duplicate phone number error from server
+      if (error.status === 409) {
+        toast({
+          title: "Duplicate Phone Number",
+          description: "This phone number is already registered",
+          variant: "destructive",
+        });
+        form.setError("phone", { 
+          type: "manual", 
+          message: "This phone number is already registered" 
+        });
+        return;
+      }
+      
       toast({
         title: "Error",
         description: "Failed to create lead",
@@ -93,6 +108,11 @@ export function LeadModal({ open, onOpenChange }: LeadModalProps) {
 
   const onSubmit = async (data: InsertLead) => {
     console.log('Lead data being submitted:', data);
+    
+    // Prevent double submission
+    if (createLeadMutation.isPending) {
+      return;
+    }
     
     // Check for duplicate phone number
     try {

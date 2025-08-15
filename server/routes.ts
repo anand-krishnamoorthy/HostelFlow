@@ -247,6 +247,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get('/api/leads/check-phone/:phone', isAuthenticated, async (req, res) => {
     try {
       const { phone } = req.params;
+      
+      // Add small delay to prevent race conditions during rapid form submissions
+      await new Promise(resolve => setTimeout(resolve, 50));
+      
       const existingLead = await db
         .select()
         .from(leads)
@@ -277,6 +281,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.log('Parsed data from schema:', data);
       data.assignedTo = req.user.claims.sub;
       console.log('Final data being sent to storage:', data);
+      
+      // Final duplicate check right before creation
+      const existingLead = await db
+        .select()
+        .from(leads)
+        .where(eq(leads.phone, data.phone))
+        .limit(1);
+      
+      if (existingLead.length > 0) {
+        return res.status(409).json({ 
+          message: "Phone number already exists",
+          existingLead: existingLead[0]
+        });
+      }
+      
       const lead = await storage.createLead(data);
       res.status(201).json(lead);
     } catch (error) {
