@@ -70,6 +70,7 @@ export interface IStorage {
   updateBed(id: string, bed: Partial<InsertBed>): Promise<Bed>;
   getAvailableBeds(roomId: string): Promise<Bed[]>;
   getVacantBeds(propertyId?: string): Promise<any[]>;
+  getBedsWithDetails(): Promise<any[]>;
 
   
   // Lead operations
@@ -319,6 +320,31 @@ export class DatabaseStorage implements IStorage {
       .leftJoin(rooms, eq(beds.roomId, rooms.id))
       .leftJoin(properties, eq(rooms.propertyId, properties.id))
       .where(whereConditions)
+      .orderBy(properties.name, rooms.roomNumber, beds.bedNumber);
+  }
+
+  async getBedsWithDetails(): Promise<any[]> {
+    return await db
+      .select({
+        id: beds.id,
+        roomId: beds.roomId,
+        bedNumber: beds.bedNumber,
+        isOccupied: beds.isOccupied,
+        isActive: beds.isActive,
+        createdAt: beds.createdAt,
+        updatedAt: beds.updatedAt,
+        roomNumber: rooms.roomNumber,
+        roomType: rooms.roomType,
+        monthlyRent: rooms.monthlyRent,
+        securityDeposit: rooms.securityDeposit,
+        propertyId: rooms.propertyId,
+        propertyName: properties.name,
+        propertyAddress: properties.address,
+        propertyCity: properties.city
+      })
+      .from(beds)
+      .leftJoin(rooms, eq(beds.roomId, rooms.id))
+      .leftJoin(properties, eq(rooms.propertyId, properties.id))
       .orderBy(properties.name, rooms.roomNumber, beds.bedNumber);
   }
 

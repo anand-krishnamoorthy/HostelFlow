@@ -215,6 +215,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get('/api/beds/detailed', isAuthenticated, async (req, res) => {
+    try {
+      const beds = await storage.getBedsWithDetails();
+      res.json(beds);
+    } catch (error) {
+      console.error("Error fetching detailed beds:", error);
+      res.status(500).json({ message: "Failed to fetch detailed beds" });
+    }
+  });
+
   app.get('/api/beds/available/:roomId', isAuthenticated, async (req, res) => {
     try {
       const { roomId } = req.params;
