@@ -18,7 +18,8 @@ import {
   Check,
   UserPlus,
   LogIn,
-  AlertTriangle
+  AlertTriangle,
+  Bed
 } from "lucide-react";
 import { CheckInModal } from "@/components/modals/check-in-modal";
 import { LeadModal } from "@/components/modals/lead-modal";
@@ -183,6 +184,26 @@ export default function Dashboard() {
                 <div className="mt-4 flex items-center text-sm">
                   <span className="text-slate-500 font-medium">All properties</span>
                   <span className="text-slate-600 ml-1">combined rent</span>
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardContent className="p-6">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-slate-600 text-sm font-medium">Vacant Beds</p>
+                    <p className="text-3xl font-bold text-slate-900 mt-1" data-testid="text-vacant-beds">
+                      {statsLoading ? '...' : stats?.vacantBeds || 0}
+                    </p>
+                  </div>
+                  <div className="w-12 h-12 bg-red-100 rounded-lg flex items-center justify-center">
+                    <Bed className="text-red-600 text-xl" />
+                  </div>
+                </div>
+                <div className="mt-4 flex items-center text-sm">
+                  <span className="text-red-600 font-medium">₹{stats?.vacantRent?.toLocaleString() || 0}</span>
+                  <span className="text-slate-600 ml-1">potential rent</span>
                 </div>
               </CardContent>
             </Card>

@@ -420,6 +420,19 @@ export default function Properties() {
                           {property.occupiedBeds || 0}/{property.totalBeds || 0} beds
                         </span>
                       </div>
+                      
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center space-x-2">
+                          <Bed className="h-4 w-4 text-orange-600" />
+                          <span className="text-sm text-slate-600">
+                            {property.vacantBeds || 0} vacant beds
+                          </span>
+                        </div>
+                        <span className="text-xs text-slate-500">
+                          ₹{property.vacantRent || 0} vacant rent
+                        </span>
+                      </div>
+                      
                       <div className="flex items-center justify-between">
                         <span className="text-sm font-medium text-slate-700">
                           Total Rent: ₹{property.totalRent || 0}

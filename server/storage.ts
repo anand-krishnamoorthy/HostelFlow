@@ -480,6 +480,31 @@ export class DatabaseStorage implements IStorage {
 
     const totalRent = totalRentResult[0]?.totalRent || 0;
 
+    // Calculate vacant beds and rent across all properties
+    const vacantBeds = totalBeds - occupiedBeds;
+    
+    // Calculate vacant rent (potential lost revenue from unoccupied beds)
+    const allRooms = await db.select().from(rooms).where(eq(rooms.isActive, true));
+    let totalVacantRent = 0;
+    
+    for (const room of allRooms) {
+      const [roomOccupiedBedsResult] = await db
+        .select({ count: count() })
+        .from(bookings)
+        .innerJoin(beds, eq(bookings.bedId, beds.id))
+        .where(and(
+          eq(beds.roomId, room.id),
+          eq(bookings.status, 'active')
+        ));
+      
+      const roomOccupiedBeds = roomOccupiedBedsResult.count;
+      const roomVacantBeds = room.totalBeds - roomOccupiedBeds;
+      
+      // Calculate per-bed rent (room rent divided by total beds in room)
+      const perBedRent = parseFloat(room.monthlyRent.toString()) / room.totalBeds;
+      totalVacantRent += perBedRent * roomVacantBeds;
+    }
+
     // Calculate monthly revenue (current month)
     const currentMonth = new Date().toISOString().slice(0, 7); // YYYY-MM
     const monthlyPayments = await db
@@ -499,7 +524,9 @@ export class DatabaseStorage implements IStorage {
       pendingComplaints: pendingComplaints.count,
       totalBeds,
       occupiedBeds,
+      vacantBeds,
       totalRent: Math.round(totalRent),
+      vacantRent: Math.round(totalVacantRent),
     };
   }
 
@@ -532,6 +559,7 @@ export class DatabaseStorage implements IStorage {
         ));
       
       const occupiedBeds = occupiedBedsResult.count;
+      const vacantBeds = totalBeds - occupiedBeds;
       const occupancyRate = totalBeds > 0 ? Math.round((occupiedBeds / totalBeds) * 100) : 0;
       
       // Calculate total rent for this property (sum of all room rents)
@@ -547,12 +575,44 @@ export class DatabaseStorage implements IStorage {
       
       const totalRent = totalRentResult[0]?.totalRent || 0;
       
+      // Calculate vacant rent (rent from unoccupied rooms)
+      // Get all rooms for this property and calculate rent for vacant beds
+      const propertyRooms = await db
+        .select()
+        .from(rooms)
+        .where(and(
+          eq(rooms.propertyId, property.id),
+          eq(rooms.isActive, true)
+        ));
+      
+      let vacantRent = 0;
+      for (const room of propertyRooms) {
+        // Get occupied beds count for this room
+        const [roomOccupiedBedsResult] = await db
+          .select({ count: count() })
+          .from(bookings)
+          .innerJoin(beds, eq(bookings.bedId, beds.id))
+          .where(and(
+            eq(beds.roomId, room.id),
+            eq(bookings.status, 'active')
+          ));
+        
+        const roomOccupiedBeds = roomOccupiedBedsResult.count;
+        const roomVacantBeds = room.totalBeds - roomOccupiedBeds;
+        
+        // Calculate per-bed rent (room rent divided by total beds in room)
+        const perBedRent = parseFloat(room.monthlyRent.toString()) / room.totalBeds;
+        vacantRent += perBedRent * roomVacantBeds;
+      }
+      
       return {
         ...property,
         totalBeds,
         occupiedBeds,
+        vacantBeds,
         occupancyRate,
         totalRent: Math.round(totalRent),
+        vacantRent: Math.round(vacantRent),
       };
     }));
     
