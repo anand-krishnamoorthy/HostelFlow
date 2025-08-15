@@ -443,6 +443,8 @@ export const insertLeadSchema = createInsertSchema(leads)
     phone: z.string()
       .min(1, "Phone number is required")
       .regex(/^[6-9]\d{9}$/, "Please enter a valid 10-digit mobile number starting with 6, 7, 8, or 9"),
+    propertyId: z.string().nullable().optional()
+      .transform(val => val === 'none' ? null : val),
   });
 
 export const insertBookingSchema = createInsertSchema(bookings)

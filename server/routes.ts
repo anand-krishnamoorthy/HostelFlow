@@ -279,6 +279,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       const data = insertLeadSchema.parse(bodyData);
       console.log('Parsed data from schema:', data);
+      
+      // Handle "none" propertyId by converting to null
+      if (data.propertyId === 'none') {
+        data.propertyId = null;
+      }
+      
       data.assignedTo = req.user.claims.sub;
       console.log('Final data being sent to storage:', data);
       
