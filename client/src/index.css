@@ -103,3 +103,29 @@
     font-family: 'Inter', sans-serif;
   }
 }
+
+@layer utilities {
+  /* Mobile-friendly table container */
+  .table-container {
+    @apply overflow-x-auto;
+  }
+  
+  /* Mobile scrollable table */
+  .mobile-table {
+    @apply min-w-full;
+  }
+  
+  /* Hide elements on mobile */
+  @media (max-width: 640px) {
+    .desktop-only {
+      @apply hidden;
+    }
+  }
+  
+  /* Mobile specific styles */
+  @media (max-width: 640px) {
+    .mobile-compact {
+      @apply text-xs px-2 py-1;
+    }
+  }
+}

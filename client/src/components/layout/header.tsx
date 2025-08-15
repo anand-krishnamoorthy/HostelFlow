@@ -9,15 +9,21 @@ interface HeaderProps {
 
 export function Header({ title, subtitle, action }: HeaderProps) {
   return (
-    <header className="bg-white shadow-sm border-b border-slate-200 px-6 py-4" data-testid="header">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900" data-testid="text-page-title">{title}</h1>
-          <p className="text-slate-600 mt-1" data-testid="text-page-subtitle">{subtitle}</p>
+    <header className="bg-white shadow-sm border-b border-slate-200 px-4 md:px-6 py-4" data-testid="header">
+      <div className="flex items-start justify-between gap-4">
+        <div className="min-w-0 flex-1">
+          <h1 className="text-lg md:text-2xl font-bold text-slate-900 truncate" data-testid="text-page-title">{title}</h1>
+          <p className="text-sm md:text-base text-slate-600 mt-1 hidden sm:block" data-testid="text-page-subtitle">{subtitle}</p>
         </div>
-        <div className="flex items-center space-x-4">
-          {action}
-          <div className="relative">
+        <div className="flex items-center space-x-2 md:space-x-4 flex-shrink-0">
+          <div className="hidden sm:block">
+            {action}
+          </div>
+          <div className="sm:hidden">
+            {/* Mobile compact action */}
+            {action}
+          </div>
+          <div className="relative hidden md:block">
             <Button 
               variant="ghost" 
               size="sm"

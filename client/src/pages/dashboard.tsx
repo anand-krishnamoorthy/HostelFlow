@@ -92,21 +92,21 @@ export default function Dashboard() {
   };
 
   return (
-    <div className="p-6">
+    <div className="p-4 md:p-6">
       <div className="mb-6">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold text-slate-900">Dashboard</h1>
-            <p className="text-slate-600">Welcome back! Here's what's happening with your properties.</p>
+            <h1 className="text-xl md:text-2xl font-bold text-slate-900">Dashboard</h1>
+            <p className="text-sm md:text-base text-slate-600 hidden sm:block">Welcome back! Here's what's happening with your properties.</p>
           </div>
-          <Button onClick={() => setShowLeadModal(true)} data-testid="button-add-lead">
+          <Button onClick={() => setShowLeadModal(true)} data-testid="button-add-lead" className="w-full sm:w-auto">
             <UserPlus className="mr-2 h-4 w-4" />
             Add Lead
           </Button>
         </div>
       </div>
           {/* Stats Cards */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6 mb-8">
             <Card>
               <CardContent className="p-6">
                 <div className="flex items-center justify-between">

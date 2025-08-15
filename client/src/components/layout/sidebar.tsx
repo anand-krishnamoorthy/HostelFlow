@@ -101,7 +101,12 @@ const navigationItems = [
   },
 ];
 
-export function Sidebar() {
+interface SidebarProps {
+  mobile?: boolean;
+  onNavigate?: () => void;
+}
+
+export function Sidebar({ mobile = false, onNavigate }: SidebarProps = {}) {
   const [location, setLocation] = useLocation();
   const { user } = useAuth();
 
@@ -146,7 +151,10 @@ export function Sidebar() {
   };
 
   return (
-    <aside className="w-64 bg-white shadow-lg border-r border-slate-200 flex flex-col" data-testid="sidebar">
+    <aside className={cn(
+      "bg-white shadow-lg border-r border-slate-200 flex flex-col",
+      mobile ? "w-full" : "w-64"
+    )} data-testid="sidebar">
       <div className="p-6 border-b border-slate-200">
         <div className="flex items-center space-x-3">
           <div className="w-10 h-10 bg-primary rounded-lg flex items-center justify-center">
@@ -173,7 +181,10 @@ export function Sidebar() {
                     "w-full justify-start",
                     isActive ? "bg-primary text-white" : "text-slate-600 hover:bg-slate-100"
                   )}
-                  onClick={() => setLocation(item.href)}
+                  onClick={() => {
+                    setLocation(item.href);
+                    onNavigate?.();
+                  }}
                   data-testid={`nav-${item.title.toLowerCase()}`}
                 >
                   <item.icon className="w-5 h-5 mr-3" />

@@ -179,9 +179,9 @@ export default function Leads() {
           }
         />
 
-        <div className="p-6">
+        <div className="p-4 md:p-6">
           {/* Pipeline Stats */}
-          <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-8">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-8">
             <Card>
               <CardContent className="p-4">
                 <div className="flex items-center space-x-3">
