@@ -51,6 +51,7 @@ const formSchema = z.object({
   previousReading: z.number().min(0, "Previous reading must be positive"),
   ratePerUnit: z.number().min(0, "Rate per unit must be positive"),
   readingPeriod: z.string().min(1, "Reading period is required"), // YYYY-MM format
+  bimonthlyCharges: z.number().min(0, "Bimonthly charges must be positive").optional(),
   notes: z.string().optional(),
 });
 
@@ -86,6 +87,7 @@ export default function MeterReadingsPage() {
       previousReading: 0,
       ratePerUnit: 0,
       readingPeriod: '',
+      bimonthlyCharges: 0,
       notes: '',
     },
   });
@@ -103,6 +105,7 @@ export default function MeterReadingsPage() {
         currentReading: data.currentReading.toString(),
         previousReading: data.previousReading.toString(),
         ratePerUnit: data.ratePerUnit.toString(),
+        bimonthlyCharges: (data.bimonthlyCharges || 0).toString(),
         isProcessed: false,
       };
       await apiRequest('POST', '/api/meter-readings', readingData);
@@ -432,6 +435,31 @@ export default function MeterReadingsPage() {
 
                   <FormField
                     control={form.control}
+                    name="bimonthlyCharges"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Bimonthly EB Charges (₹)</FormLabel>
+                        <FormControl>
+                          <Input
+                            {...field}
+                            type="number"
+                            step="0.01"
+                            min="0"
+                            onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
+                            placeholder="Enter fixed bimonthly charges"
+                            data-testid="input-bimonthly-charges"
+                          />
+                        </FormControl>
+                        <p className="text-xs text-gray-600 mt-1">
+                          Optional: Fixed bimonthly electricity charges (separate from unit-based consumption)
+                        </p>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={form.control}
                     name="notes"
                     render={({ field }) => (
                       <FormItem>
@@ -484,6 +512,7 @@ export default function MeterReadingsPage() {
                 <TableHead>Consumption</TableHead>
                 <TableHead>Rate</TableHead>
                 <TableHead>Amount</TableHead>
+                <TableHead>Bimonthly EB</TableHead>
                 <TableHead>Period</TableHead>
                 <TableHead>Status</TableHead>
               </TableRow>
@@ -501,6 +530,15 @@ export default function MeterReadingsPage() {
                     <TableCell>{parseFloat(reading.unitsConsumed || '0').toFixed(2)} kWh</TableCell>
                     <TableCell>₹{parseFloat(reading.ratePerUnit || '0').toFixed(2)}</TableCell>
                     <TableCell>₹{parseFloat(reading.totalAmount || '0').toFixed(2)}</TableCell>
+                    <TableCell>
+                      {reading.bimonthlyCharges && parseFloat(reading.bimonthlyCharges) > 0 ? (
+                        <span className="text-green-600 font-medium">
+                          ₹{parseFloat(reading.bimonthlyCharges).toFixed(2)}
+                        </span>
+                      ) : (
+                        <span className="text-gray-400">-</span>
+                      )}
+                    </TableCell>
                     <TableCell>{reading.readingPeriod}</TableCell>
                     <TableCell>
                       <Badge variant={reading.isProcessed ? "default" : "secondary"}>
@@ -512,7 +550,7 @@ export default function MeterReadingsPage() {
               })}
               {filteredReadings.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={9} className="text-center py-8">
+                  <TableCell colSpan={10} className="text-center py-8">
                     <div className="text-muted-foreground">
                       {searchTerm || selectedProperty !== 'all'
                         ? 'No meter readings found matching your filters.'

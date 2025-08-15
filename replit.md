@@ -89,3 +89,4 @@ Preferred communication style: Simple, everyday language.
 - **Floor Management**: Added floor field to room management with Ground to 6th Floor options across all room operations (create, edit, bulk create, display)
 - **Accurate Analytics**: Fixed dashboard occupancy calculations using actual active bookings instead of unreliable counters, added total rent and vacant rent metrics
 - **Property Master Optimization**: Removed static totalRooms and totalBeds fields from properties table, now calculated dynamically from actual bed master data for accuracy
+- **Bimonthly EB Charges Support**: Added provision in meter reading screen for bimonthly fixed electricity charges separate from unit-based consumption billing

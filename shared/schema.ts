@@ -233,6 +233,7 @@ export const meterReadings = pgTable("meter_readings", {
   ratePerUnit: decimal("rate_per_unit", { precision: 6, scale: 2 }).notNull(),
   totalAmount: decimal("total_amount", { precision: 10, scale: 2 }).notNull(),
   readingPeriod: varchar("reading_period").notNull(), // 'YYYY-MM' format for billing month
+  bimonthlyCharges: decimal("bimonthly_charges", { precision: 10, scale: 2 }).default('0'), // Fixed bimonthly EB charges
   isProcessed: boolean("is_processed").notNull().default(false),
   notes: text("notes"),
   uploadedBy: varchar("uploaded_by").references(() => users.id),
