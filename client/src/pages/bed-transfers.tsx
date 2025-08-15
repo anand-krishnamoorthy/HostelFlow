@@ -11,7 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
-import { CalendarDays, ArrowRightLeft, Bed, MapPin, Users, IndianRupee, History } from "lucide-react";
+import { CalendarDays, ArrowRightLeft, Bed, MapPin, Users, IndianRupee, History, Filter } from "lucide-react";
 import { format } from "date-fns";
 
 export default function BedTransfersPage() {
@@ -22,8 +22,18 @@ export default function BedTransfersPage() {
     transferDate: new Date().toISOString().split('T')[0],
     reason: ''
   });
+  const [filters, setFilters] = useState({
+    propertyId: 'all',
+    guestName: '',
+    roomNumber: ''
+  });
   const { toast } = useToast();
   const queryClient = useQueryClient();
+
+  // Fetch properties for filter dropdown
+  const { data: properties = [] } = useQuery<any[]>({
+    queryKey: ['/api/properties'],
+  });
 
   // Fetch active bookings for bed transfer selection
   const { data: activeBookings = [], isLoading: isLoadingBookings } = useQuery<any[]>({
@@ -100,6 +110,25 @@ export default function BedTransfersPage() {
     return "default"; // No change
   };
 
+  // Filter active bookings based on selection criteria
+  const filteredBookings = activeBookings.filter((booking: any) => {
+    const matchesProperty = !filters.propertyId || filters.propertyId === 'all' || booking.propertyId === filters.propertyId;
+    const matchesGuest = !filters.guestName || 
+      booking.guestName.toLowerCase().includes(filters.guestName.toLowerCase());
+    const matchesRoom = !filters.roomNumber || 
+      booking.roomNumber.toString().includes(filters.roomNumber);
+    
+    return matchesProperty && matchesGuest && matchesRoom;
+  });
+
+  const clearFilters = () => {
+    setFilters({
+      propertyId: 'all',
+      guestName: '',
+      roomNumber: ''
+    });
+  };
+
   if (isLoadingBookings || isLoadingTransfers) {
     return (
       <div className="container mx-auto p-6 space-y-6">
@@ -147,14 +176,95 @@ export default function BedTransfersPage() {
             <CardDescription>Select a guest to transfer to a different bed</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            {activeBookings.length === 0 ? (
+            {/* Filter Controls */}
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-3 p-4 bg-muted/30 rounded-lg">
+              <div className="space-y-1">
+                <Label htmlFor="property-filter" className="text-xs font-medium">Property</Label>
+                <Select 
+                  value={filters.propertyId} 
+                  onValueChange={(value) => setFilters(prev => ({ ...prev, propertyId: value }))}
+                >
+                  <SelectTrigger className="h-8" data-testid="select-property-filter">
+                    <SelectValue placeholder="All Properties" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Properties</SelectItem>
+                    {properties.map((property: any) => (
+                      <SelectItem key={property.id} value={property.id}>
+                        {property.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="space-y-1">
+                <Label htmlFor="guest-filter" className="text-xs font-medium">Guest Name</Label>
+                <Input
+                  id="guest-filter"
+                  placeholder="Search guest..."
+                  value={filters.guestName}
+                  onChange={(e) => setFilters(prev => ({ ...prev, guestName: e.target.value }))}
+                  className="h-8"
+                  data-testid="input-guest-filter"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <Label htmlFor="room-filter" className="text-xs font-medium">Room Number</Label>
+                <Input
+                  id="room-filter"
+                  placeholder="Room..."
+                  value={filters.roomNumber}
+                  onChange={(e) => setFilters(prev => ({ ...prev, roomNumber: e.target.value }))}
+                  className="h-8"
+                  data-testid="input-room-filter"
+                />
+              </div>
+
+              <div className="flex items-end">
+                <Button 
+                  variant="outline" 
+                  size="sm" 
+                  onClick={clearFilters}
+                  className="h-8"
+                  data-testid="button-clear-filters"
+                >
+                  Clear Filters
+                </Button>
+              </div>
+            </div>
+
+            {/* Results Summary */}
+            <div className="flex items-center justify-between text-sm text-muted-foreground">
+              <span>
+                Showing {filteredBookings.length} of {activeBookings.length} active guests
+              </span>
+              {(filters.propertyId !== 'all' || filters.guestName || filters.roomNumber) && (
+                <Badge variant="secondary" className="text-xs">
+                  Filtered
+                </Badge>
+              )}
+            </div>
+
+            {filteredBookings.length === 0 ? (
               <div className="text-center py-8 text-muted-foreground">
                 <Users className="h-12 w-12 mx-auto mb-4 opacity-20" />
-                <p>No active bookings found</p>
+                <p>
+                  {activeBookings.length === 0 
+                    ? "No active bookings found" 
+                    : "No guests match the selected filters"
+                  }
+                </p>
+                {(filters.propertyId !== 'all' || filters.guestName || filters.roomNumber) && (
+                  <Button variant="link" onClick={clearFilters} className="mt-2">
+                    Clear filters to show all guests
+                  </Button>
+                )}
               </div>
             ) : (
-              <div className="space-y-3">
-                {activeBookings.map((booking: any) => (
+              <div className="space-y-3 max-h-96 overflow-y-auto">
+                {filteredBookings.map((booking: any) => (
                   <div key={booking.id} className="p-4 border rounded-lg hover:bg-accent/50 transition-colors">
                     <div className="flex items-center justify-between">
                       <div className="space-y-1">
