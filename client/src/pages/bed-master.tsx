@@ -34,7 +34,7 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form';
-import { Bed, Plus, Search, Filter, Users, Home, Building } from 'lucide-react';
+import { Bed, Plus, Search, Filter, Users, Home, Building, Grid, List, Phone, Calendar } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -68,6 +68,7 @@ export default function BedMasterPage() {
   const [selectedProperty, setSelectedProperty] = useState<string>('all');
   const [selectedRoom, setSelectedRoom] = useState<string>('all');
   const [statusFilter, setStatusFilter] = useState<string>('all');
+  const [viewType, setViewType] = useState<'table' | 'cards'>('table');
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
@@ -82,6 +83,11 @@ export default function BedMasterPage() {
   // Fetch all beds with room and property details
   const { data: beds = [], isLoading: bedsLoading } = useQuery<BedWithDetails[]>({
     queryKey: ['/api/beds/detailed'],
+  });
+
+  // Fetch rooms with guests for card view
+  const { data: roomsWithGuests = [], isLoading: roomsLoading } = useQuery<any[]>({
+    queryKey: ['/api/rooms/with-guests'],
   });
 
   // Fetch properties for filtering
@@ -178,6 +184,28 @@ export default function BedMasterPage() {
           <p className="text-muted-foreground">Comprehensive bed management across all properties. Beds are automatically created when you add rooms.</p>
         </div>
         <div className="flex gap-3">
+          {/* View Type Toggle */}
+          <div className="flex items-center border rounded-lg p-1">
+            <Button
+              variant={viewType === 'table' ? 'default' : 'ghost'}
+              size="sm"
+              onClick={() => setViewType('table')}
+              className="px-3"
+              data-testid="button-table-view"
+            >
+              <List className="h-4 w-4" />
+            </Button>
+            <Button
+              variant={viewType === 'cards' ? 'default' : 'ghost'}
+              size="sm"
+              onClick={() => setViewType('cards')}
+              className="px-3"
+              data-testid="button-card-view"
+            >
+              <Grid className="h-4 w-4" />
+            </Button>
+          </div>
+          
           <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
             <DialogTrigger asChild>
               <Button data-testid="button-add-bed">
@@ -362,13 +390,15 @@ export default function BedMasterPage() {
         </div>
       </div>
 
-      {/* Beds Table */}
-      <Card>
-        <CardHeader>
-          <CardTitle>All Beds ({filteredBeds.length})</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <Table>
+      {/* Content based on view type */}
+      {viewType === 'table' ? (
+        // Beds Table
+        <Card>
+          <CardHeader>
+            <CardTitle>All Beds ({filteredBeds.length})</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <Table>
             <TableHeader>
               <TableRow>
                 <TableHead>Bed Number</TableHead>
@@ -419,6 +449,112 @@ export default function BedMasterPage() {
           </Table>
         </CardContent>
       </Card>
+      ) : (
+        // Room Cards View
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {roomsWithGuests
+            .filter((room: any) => {
+              if (selectedProperty !== 'all' && room.propertyId !== selectedProperty) return false;
+              
+              // Filter by search term
+              if (searchTerm) {
+                const searchLower = searchTerm.toLowerCase();
+                const matchesRoom = room.roomNumber?.toLowerCase().includes(searchLower);
+                const matchesProperty = room.propertyName?.toLowerCase().includes(searchLower);
+                const matchesGuest = room.guests?.some((guest: any) => 
+                  guest.name?.toLowerCase().includes(searchLower) ||
+                  guest.phone?.includes(searchTerm)
+                );
+                if (!matchesRoom && !matchesProperty && !matchesGuest) return false;
+              }
+              
+              return true;
+            })
+            .map((room: any) => (
+              <Card key={room.id} className="hover:shadow-md transition-shadow" data-testid={`card-room-${room.id}`}>
+                <CardHeader className="pb-3">
+                  <div className="flex justify-between items-start">
+                    <div>
+                      <CardTitle className="text-lg">Room {room.roomNumber}</CardTitle>
+                      <p className="text-sm text-muted-foreground">{room.propertyName}</p>
+                    </div>
+                    <Badge variant={room.occupancyRate === 100 ? 'destructive' : room.occupancyRate > 0 ? 'default' : 'secondary'}>
+                      {room.occupancyRate}% occupied
+                    </Badge>
+                  </div>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="flex justify-between text-sm">
+                    <span className="text-muted-foreground">Room Type:</span>
+                    <Badge variant="outline" className="capitalize">{room.roomType}</Badge>
+                  </div>
+                  
+                  <div className="flex justify-between text-sm">
+                    <span className="text-muted-foreground">Capacity:</span>
+                    <span>{room.occupiedBeds}/{room.totalBeds} beds</span>
+                  </div>
+                  
+                  {room.guests && room.guests.length > 0 && (
+                    <div className="space-y-2">
+                      <h4 className="text-sm font-medium">Current Guests:</h4>
+                      {room.guests.map((guest: any, index: number) => (
+                        <div key={index} className="bg-muted/50 rounded-lg p-3 space-y-1">
+                          <div className="flex items-center gap-2">
+                            <Users className="h-4 w-4 text-muted-foreground" />
+                            <span className="font-medium text-sm">{guest.name}</span>
+                          </div>
+                          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                            <Phone className="h-3 w-3" />
+                            <span>{guest.phone}</span>
+                          </div>
+                          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                            <Calendar className="h-3 w-3" />
+                            <span>Check-in: {new Date(guest.checkInDate).toLocaleDateString()}</span>
+                          </div>
+                          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                            <Bed className="h-3 w-3" />
+                            <span>Bed {guest.bedNumber}</span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  
+                  {room.availableBeds > 0 && (
+                    <div className="text-center p-2 bg-green-50 dark:bg-green-950 rounded-lg">
+                      <span className="text-sm text-green-700 dark:text-green-300">
+                        {room.availableBeds} bed{room.availableBeds > 1 ? 's' : ''} available
+                      </span>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            ))}
+          
+          {roomsWithGuests.filter((room: any) => {
+            if (selectedProperty !== 'all' && room.propertyId !== selectedProperty) return false;
+            if (searchTerm) {
+              const searchLower = searchTerm.toLowerCase();
+              const matchesRoom = room.roomNumber?.toLowerCase().includes(searchLower);
+              const matchesProperty = room.propertyName?.toLowerCase().includes(searchLower);
+              const matchesGuest = room.guests?.some((guest: any) => 
+                guest.name?.toLowerCase().includes(searchLower) ||
+                guest.phone?.includes(searchTerm)
+              );
+              if (!matchesRoom && !matchesProperty && !matchesGuest) return false;
+            }
+            return true;
+          }).length === 0 && (
+            <div className="col-span-full text-center py-8">
+              <div className="text-muted-foreground">
+                {searchTerm || selectedProperty !== 'all'
+                  ? 'No rooms found matching your filters.'
+                  : 'No rooms found.'}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }
