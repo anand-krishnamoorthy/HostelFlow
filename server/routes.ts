@@ -343,27 +343,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // IMPORTANT: This must come BEFORE the parameterized /api/beds/:id route
   app.get('/api/beds/detailed', isAuthenticated, async (req, res) => {
-    console.log('=== BEDS DETAILED API CALLED ===');
     try {
       const beds = await storage.getBeds();
       const rooms = await storage.getRooms();
       const properties = await storage.getProperties();
       const bookings = await storage.getBookings();
-      
-      console.log('BEDS API - Fetched data counts:', {
-        beds: beds.length,
-        rooms: rooms.length, 
-        properties: properties.length,
-        bookings: bookings.length
-      });
-      
-      const activeBookings = bookings.filter((b: any) => b.status === 'active');
-      console.log('BEDS API - Active bookings:', activeBookings.length);
-      console.log('BEDS API - Active booking details:', activeBookings.map(b => ({
-        bedId: b.bedId,
-        guestName: b.guestName,
-        phone: b.guestPhone
-      })));
       
       // Map beds with room and property details, and occupancy status
       const bedsWithDetails = beds.map((bed: any) => {
@@ -371,16 +355,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const property = properties.find((p: any) => p.id === room?.propertyId);
         const booking = bookings.find((b: any) => b.bedId === bed.id && b.status === 'active');
         
-        if (bed.isOccupied) {
-          console.log(`BEDS API - Processing occupied bed ${bed.bedNumber}:`, {
-            bedId: bed.id,
-            bookingFound: !!booking,
-            guestName: booking?.guestName || 'NO GUEST NAME',
-            guestPhone: booking?.guestPhone || 'NO PHONE'
-          });
-        }
-        
-        const bedDetails = {
+        return {
           ...bed,
           roomNumber: room?.roomNumber || 'Unknown',
           roomType: room?.roomType || 'Unknown',
@@ -397,16 +372,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
           guestEmail: booking?.guestEmail || null,
           checkInDate: booking?.checkInDate || null
         };
-        
-        return bedDetails;
       });
-      
-      console.log('BEDS API - Returning', bedsWithDetails.length, 'beds');
-      console.log('BEDS API - Sample bed with guest:', bedsWithDetails.find(b => b.guestName) || 'NO BEDS WITH GUEST NAMES');
       
       res.json(bedsWithDetails);
     } catch (error) {
-      console.error('BEDS API ERROR:', error);
+      console.error('Error fetching detailed beds:', error);
       res.status(500).json({ message: 'Failed to fetch detailed beds' });
     }
   });

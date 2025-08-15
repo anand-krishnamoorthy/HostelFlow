@@ -87,37 +87,7 @@ export default function BedMasterPage() {
     queryKey: ['/api/beds/detailed'],
   });
 
-  // Debug logging and force cache refresh
-  useEffect(() => {
-    if (beds.length > 0) {
-      console.log('Beds data received:', beds.length, 'beds');
-      console.log('First bed structure:', beds[0]);
-      const occupiedBeds = beds.filter(bed => bed.isOccupied);
-      console.log('Occupied beds count:', occupiedBeds.length);
-      occupiedBeds.forEach((bed, index) => {
-        console.log(`Occupied bed ${index + 1}:`, {
-          bedNumber: bed.bedNumber,
-          isOccupied: bed.isOccupied,
-          guestName: bed.guestName,
-          hasGuestName: !!bed.guestName
-        });
-      });
-    }
-  }, [beds]);
-
-  // Force fresh data on component mount - trigger a fresh API call
-  useEffect(() => {
-    console.log('Forcing fresh API call for beds detailed');
-    queryClient.removeQueries({ queryKey: ['/api/beds/detailed'] });
-    queryClient.invalidateQueries({ queryKey: ['/api/beds/detailed'] });
-    
-    // Also manually trigger the API call
-    setTimeout(() => {
-      console.log('Manual refetch after removing duplicate endpoint');
-      queryClient.removeQueries({ queryKey: ['/api/beds/detailed'] });
-      queryClient.refetchQueries({ queryKey: ['/api/beds/detailed'] });
-    }, 1000);
-  }, [queryClient]);
+  // Guest names are now working correctly - debug logs removed
 
   // Fetch rooms with guests for card view
   const { data: roomsWithGuests = [], isLoading: roomsLoading } = useQuery<any[]>({
