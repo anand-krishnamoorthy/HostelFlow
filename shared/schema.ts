@@ -61,6 +61,7 @@ export const rooms = pgTable("rooms", {
   totalBeds: integer("total_beds").notNull(),
   occupiedBeds: integer("occupied_beds").notNull().default(0),
   monthlyRent: decimal("monthly_rent", { precision: 10, scale: 2 }).notNull(),
+  dayRent: decimal("day_rent", { precision: 10, scale: 2 }).notNull().default('0'),
   securityDeposit: decimal("security_deposit", { precision: 10, scale: 2 }).notNull(),
   amenities: text("amenities").array().default(sql`'{}'::text[]`), // ["Airconditioner", "Free Parking", "Washing Machine", "CCTV"]
   electricityIncluded: boolean("electricity_included").notNull().default(false), // Whether electricity charges should be auto-calculated
@@ -125,6 +126,8 @@ export const bookings = pgTable("bookings", {
   checkInDate: date("check_in_date").notNull(),
   checkOutDate: date("check_out_date"),
   monthlyRent: decimal("monthly_rent", { precision: 10, scale: 2 }).notNull(),
+  dayRent: decimal("day_rent", { precision: 10, scale: 2 }).default('0'), // Daily rent amount if applicable
+  isDayRentBooking: boolean("is_day_rent_booking").notNull().default(false), // Flag to indicate day-based billing
   securityDeposit: decimal("security_deposit", { precision: 10, scale: 2 }).notNull(),
   advanceAmount: decimal("advance_amount", { precision: 10, scale: 2 }).default('0'),
   status: varchar("status", { length: 50 }).notNull().default('active'), // active, checkout_notice, checked_out

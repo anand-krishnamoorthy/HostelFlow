@@ -689,6 +689,27 @@ export default function RoomsPage() {
 
                 <FormField
                   control={form.control}
+                  name="dayRent"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Day Rent (₹)</FormLabel>
+                      <FormControl>
+                        <Input
+                          {...field}
+                          type="number"
+                          min="0"
+                          step="10"
+                          onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
+                          data-testid="input-day-rent"
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
                   name="securityDeposit"
                   render={({ field }) => (
                     <FormItem>
@@ -1048,7 +1069,7 @@ export default function RoomsPage() {
                       />
                     </div>
 
-                    <div className="grid grid-cols-2 gap-4">
+                    <div className="grid grid-cols-3 gap-4">
                       <FormField
                         control={bulkForm.control}
                         name={`roomConfigurations.${index}.monthlyRent`}
@@ -1062,6 +1083,25 @@ export default function RoomsPage() {
                                 {...field}
                                 onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
                                 data-testid={`input-monthly-rent-${index}`}
+                              />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                      <FormField
+                        control={bulkForm.control}
+                        name={`roomConfigurations.${index}.dayRent`}
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Day Rent (₹)</FormLabel>
+                            <FormControl>
+                              <Input
+                                type="number"
+                                min="0"
+                                {...field}
+                                onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
+                                data-testid={`input-day-rent-${index}`}
                               />
                             </FormControl>
                             <FormMessage />
@@ -1573,6 +1613,25 @@ export default function RoomsPage() {
                           {...field}
                           onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
                           data-testid="input-edit-monthly-rent"
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={editForm.control}
+                  name="dayRent"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Day Rent (₹)</FormLabel>
+                      <FormControl>
+                        <Input
+                          type="number"
+                          min="0"
+                          {...field}
+                          onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
+                          data-testid="input-edit-day-rent"
                         />
                       </FormControl>
                       <FormMessage />

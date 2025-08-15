@@ -6,6 +6,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { insertBookingSchema, type InsertBooking } from "@shared/schema";
@@ -63,6 +64,8 @@ export function CheckInModal({ open, onOpenChange }: CheckInModalProps) {
       idProofNumber: "",
       checkInDate: new Date().toISOString().split('T')[0],
       monthlyRent: "0",
+      dayRent: "0",
+      isDayRentBooking: false,
       securityDeposit: "0",
       advanceAmount: "0",
       propertyId: "",
@@ -174,6 +177,7 @@ export function CheckInModal({ open, onOpenChange }: CheckInModalProps) {
     const selectedRoom = availableRooms.find((room: any) => room.id === roomId);
     if (selectedRoom) {
       form.setValue("monthlyRent", selectedRoom.monthlyRent);
+      form.setValue("dayRent", selectedRoom.dayRent || "0");
       form.setValue("securityDeposit", selectedRoom.securityDeposit);
     }
   };
@@ -212,8 +216,11 @@ export function CheckInModal({ open, onOpenChange }: CheckInModalProps) {
   };
 
   const monthlyRent = parseFloat(form.watch("monthlyRent") || "0");
+  const dayRent = parseFloat(form.watch("dayRent") || "0");
+  const isDayRentBooking = form.watch("isDayRentBooking");
   const securityDeposit = parseFloat(form.watch("securityDeposit") || "0");
-  const totalAmount = monthlyRent + securityDeposit;
+  const rentAmount = isDayRentBooking ? dayRent : monthlyRent;
+  const totalAmount = rentAmount + securityDeposit;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -497,7 +504,7 @@ export function CheckInModal({ open, onOpenChange }: CheckInModalProps) {
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel>Vehicle Type (Optional)</FormLabel>
-                      <Select onValueChange={field.onChange} value={field.value}>
+                      <Select onValueChange={field.onChange} value={field.value || ""}>
                         <FormControl>
                           <SelectTrigger data-testid="select-vehicle-type">
                             <SelectValue placeholder="Select Vehicle Type" />
@@ -580,7 +587,35 @@ export function CheckInModal({ open, onOpenChange }: CheckInModalProps) {
 
             <div className="border-t border-slate-200 pt-6">
               <h3 className="text-lg font-semibold text-slate-900 mb-4">Payment Details</h3>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              
+              {/* Day Rent Booking Checkbox */}
+              <div className="mb-4">
+                <FormField
+                  control={form.control}
+                  name="isDayRentBooking"
+                  render={({ field }) => (
+                    <FormItem className="flex flex-row items-start space-x-3 space-y-0">
+                      <FormControl>
+                        <Checkbox
+                          checked={field.value}
+                          onCheckedChange={field.onChange}
+                          data-testid="checkbox-day-rent"
+                        />
+                      </FormControl>
+                      <div className="space-y-1 leading-none">
+                        <FormLabel>
+                          Day Rent Booking
+                        </FormLabel>
+                        <p className="text-sm text-muted-foreground">
+                          Check this box for daily billing instead of monthly rent
+                        </p>
+                      </div>
+                    </FormItem>
+                  )}
+                />
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                 <FormField
                   control={form.control}
                   name="monthlyRent"
@@ -594,6 +629,28 @@ export function CheckInModal({ open, onOpenChange }: CheckInModalProps) {
                           {...field} 
                           data-testid="input-monthly-rent"
                           readOnly
+                          className={isDayRentBooking ? "opacity-50" : ""}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="dayRent"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Day Rent</FormLabel>
+                      <FormControl>
+                        <Input 
+                          type="number" 
+                          placeholder="300" 
+                          {...field} 
+                          value={field.value || ''}
+                          data-testid="input-day-rent"
+                          readOnly
+                          className={!isDayRentBooking ? "opacity-50" : ""}
                         />
                       </FormControl>
                       <FormMessage />
@@ -624,13 +681,13 @@ export function CheckInModal({ open, onOpenChange }: CheckInModalProps) {
                   name="advanceAmount"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Total Amount</FormLabel>
+                      <FormLabel>{isDayRentBooking ? "Total (Day Rent + Deposit)" : "Total (Monthly + Deposit)"}</FormLabel>
                       <FormControl>
                         <Input 
                           type="number" 
                           value={totalAmount.toString()}
                           readOnly
-                          className="bg-slate-100"
+                          className="bg-slate-100 font-semibold"
                           data-testid="input-total-amount"
                         />
                       </FormControl>
