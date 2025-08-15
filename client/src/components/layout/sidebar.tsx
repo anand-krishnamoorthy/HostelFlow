@@ -122,7 +122,7 @@ export function Sidebar() {
       case 'properties':
         return properties.length;
       case 'rooms':
-        return 156; // This would come from rooms API
+        return stats.totalRooms || 0;
       case 'totalBeds':
         return stats.totalBeds;
       case 'activeLeads':
