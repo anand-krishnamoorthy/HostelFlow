@@ -43,7 +43,7 @@ export default function BedTransfersPage() {
 
   // Process bed transfer mutation
   const transferMutation = useMutation({
-    mutationFn: (transferData: any) => apiRequest('/api/bed-transfers', 'POST', transferData),
+    mutationFn: (transferData: any) => apiRequest('POST', '/api/bed-transfers', transferData),
     onSuccess: () => {
       toast({
         title: "Success",
