@@ -759,14 +759,28 @@ export class DatabaseStorage implements IStorage {
     const totalDaysInMonth = billingPeriodEnd.getDate();
     
     const checkInDate = new Date(booking.checkInDate);
-    const actualBillingStart = checkInDate > billingPeriodStart ? checkInDate : billingPeriodStart;
     
-    const diffTime = billingPeriodEnd.getTime() - actualBillingStart.getTime();
-    const proratedDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
+    // Ensure we only calculate from check-in date forward
+    let actualBillingStart, proratedDays;
+    
+    if (checkInDate > billingPeriodEnd) {
+      // If check-in is after the billing period, no rent for this month
+      proratedDays = 0;
+      actualBillingStart = billingPeriodEnd;
+    } else if (checkInDate > billingPeriodStart) {
+      // Check-in is within the billing period - calculate from check-in date
+      actualBillingStart = checkInDate;
+      const diffTime = billingPeriodEnd.getTime() - actualBillingStart.getTime();
+      proratedDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
+    } else {
+      // Check-in is before billing period - full month
+      actualBillingStart = billingPeriodStart;
+      proratedDays = totalDaysInMonth;
+    }
 
-    // Calculate prorated rent
+    // Calculate prorated rent (never negative)
     const monthlyRent = parseFloat(booking.monthlyRent.toString());
-    const proratedRent = (monthlyRent * proratedDays) / totalDaysInMonth;
+    const proratedRent = Math.max(0, (monthlyRent * proratedDays) / totalDaysInMonth);
 
     const items = [];
     let totalAmount = proratedRent;
