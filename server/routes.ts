@@ -341,7 +341,75 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Removed duplicate endpoint - using the updated one below with proper guest name mapping
+  // IMPORTANT: This must come BEFORE the parameterized /api/beds/:id route
+  app.get('/api/beds/detailed', isAuthenticated, async (req, res) => {
+    console.log('=== BEDS DETAILED API CALLED ===');
+    try {
+      const beds = await storage.getBeds();
+      const rooms = await storage.getRooms();
+      const properties = await storage.getProperties();
+      const bookings = await storage.getBookings();
+      
+      console.log('BEDS API - Fetched data counts:', {
+        beds: beds.length,
+        rooms: rooms.length, 
+        properties: properties.length,
+        bookings: bookings.length
+      });
+      
+      const activeBookings = bookings.filter((b: any) => b.status === 'active');
+      console.log('BEDS API - Active bookings:', activeBookings.length);
+      console.log('BEDS API - Active booking details:', activeBookings.map(b => ({
+        bedId: b.bedId,
+        guestName: b.guestName,
+        phone: b.guestPhone
+      })));
+      
+      // Map beds with room and property details, and occupancy status
+      const bedsWithDetails = beds.map((bed: any) => {
+        const room = rooms.find((r: any) => r.id === bed.roomId);
+        const property = properties.find((p: any) => p.id === room?.propertyId);
+        const booking = bookings.find((b: any) => b.bedId === bed.id && b.status === 'active');
+        
+        if (bed.isOccupied) {
+          console.log(`BEDS API - Processing occupied bed ${bed.bedNumber}:`, {
+            bedId: bed.id,
+            bookingFound: !!booking,
+            guestName: booking?.guestName || 'NO GUEST NAME',
+            guestPhone: booking?.guestPhone || 'NO PHONE'
+          });
+        }
+        
+        const bedDetails = {
+          ...bed,
+          roomNumber: room?.roomNumber || 'Unknown',
+          roomType: room?.roomType || 'Unknown',
+          monthlyRent: room?.monthlyRent || null,
+          securityDeposit: room?.securityDeposit || null,
+          propertyName: property?.name || 'Unknown',
+          propertyAddress: property?.address || null,
+          propertyCity: property?.city || null,
+          propertyId: room?.propertyId || null,
+          roomId: bed.roomId,
+          isOccupied: !!booking,
+          guestName: booking?.guestName || null,
+          guestPhone: booking?.guestPhone || null,
+          guestEmail: booking?.guestEmail || null,
+          checkInDate: booking?.checkInDate || null
+        };
+        
+        return bedDetails;
+      });
+      
+      console.log('BEDS API - Returning', bedsWithDetails.length, 'beds');
+      console.log('BEDS API - Sample bed with guest:', bedsWithDetails.find(b => b.guestName) || 'NO BEDS WITH GUEST NAMES');
+      
+      res.json(bedsWithDetails);
+    } catch (error) {
+      console.error('BEDS API ERROR:', error);
+      res.status(500).json({ message: 'Failed to fetch detailed beds' });
+    }
+  });
 
   app.get('/api/beds/available/:roomId', isAuthenticated, async (req, res) => {
     try {
@@ -1213,75 +1281,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Beds detailed endpoint for bed master - UPDATED WITH DEBUGGING
-  app.get('/api/beds/detailed', isAuthenticated, async (req, res) => {
-    console.log('=== BEDS DETAILED API CALLED ===');
-    try {
-      const beds = await storage.getBeds();
-      const rooms = await storage.getRooms();
-      const properties = await storage.getProperties();
-      const bookings = await storage.getBookings();
-      
-      console.log('BEDS API - Fetched data counts:', {
-        beds: beds.length,
-        rooms: rooms.length, 
-        properties: properties.length,
-        bookings: bookings.length
-      });
-      
-      const activeBookings = bookings.filter((b: any) => b.status === 'active');
-      console.log('BEDS API - Active bookings:', activeBookings.length);
-      console.log('BEDS API - Active booking details:', activeBookings.map(b => ({
-        bedId: b.bedId,
-        guestName: b.guestName,
-        phone: b.guestPhone
-      })));
-      
-      // Map beds with room and property details, and occupancy status
-      const bedsWithDetails = beds.map((bed: any) => {
-        const room = rooms.find((r: any) => r.id === bed.roomId);
-        const property = properties.find((p: any) => p.id === room?.propertyId);
-        const booking = bookings.find((b: any) => b.bedId === bed.id && b.status === 'active');
-        
-        if (bed.isOccupied) {
-          console.log(`BEDS API - Processing occupied bed ${bed.bedNumber}:`, {
-            bedId: bed.id,
-            bookingFound: !!booking,
-            guestName: booking?.guestName || 'NO GUEST NAME',
-            guestPhone: booking?.guestPhone || 'NO PHONE'
-          });
-        }
-        
-        const bedDetails = {
-          ...bed,
-          roomNumber: room?.roomNumber || 'Unknown',
-          roomType: room?.roomType || 'Unknown',
-          monthlyRent: room?.monthlyRent || null,
-          securityDeposit: room?.securityDeposit || null,
-          propertyName: property?.name || 'Unknown',
-          propertyAddress: property?.address || null,
-          propertyCity: property?.city || null,
-          propertyId: room?.propertyId || null,
-          roomId: bed.roomId,
-          isOccupied: !!booking,
-          guestName: booking?.guestName || null,
-          guestPhone: booking?.guestPhone || null,
-          guestEmail: booking?.guestEmail || null,
-          checkInDate: booking?.checkInDate || null
-        };
-        
-        return bedDetails;
-      });
-      
-      console.log('BEDS API - Returning', bedsWithDetails.length, 'beds');
-      console.log('BEDS API - Sample bed with guest:', bedsWithDetails.find(b => b.guestName) || 'NO BEDS WITH GUEST NAMES');
-      
-      res.json(bedsWithDetails);
-    } catch (error) {
-      console.error('BEDS API ERROR:', error);
-      res.status(500).json({ message: 'Failed to fetch detailed beds' });
-    }
-  });
+  // Duplicate endpoint removed - using the one positioned before parameterized routes
 
   // CRITICAL: Bed availability validation endpoint with double-booking prevention
   app.get('/api/beds/validate/:bedId', isAuthenticated, async (req, res) => {
