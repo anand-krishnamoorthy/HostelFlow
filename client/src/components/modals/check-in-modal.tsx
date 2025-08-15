@@ -438,7 +438,40 @@ export function CheckInModal({ open, onOpenChange }: CheckInModalProps) {
                     <FormItem>
                       <FormLabel>Emergency Contact Phone</FormLabel>
                       <FormControl>
-                        <Input placeholder="+91 98765 43210" {...field} value={field.value || ''} data-testid="input-emergency-phone" />
+                        <Input placeholder="9876543210" {...field} value={field.value || ''} data-testid="input-emergency-phone" />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+            </div>
+
+            {/* Alternate Contact */}
+            <div className="space-y-4">
+              <h3 className="text-lg font-medium">Alternate Contact</h3>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <FormField
+                  control={form.control}
+                  name="alternateContactName"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Alternate Contact Name (Optional)</FormLabel>
+                      <FormControl>
+                        <Input placeholder="Enter alternate contact name" {...field} value={field.value || ''} data-testid="input-alternate-name" />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="alternateContactPhone"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Alternate Contact Phone (Optional)</FormLabel>
+                      <FormControl>
+                        <Input placeholder="9876543210" {...field} value={field.value || ''} data-testid="input-alternate-phone" />
                       </FormControl>
                       <FormMessage />
                     </FormItem>

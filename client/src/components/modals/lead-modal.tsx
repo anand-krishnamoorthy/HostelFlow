@@ -91,10 +91,36 @@ export function LeadModal({ open, onOpenChange }: LeadModalProps) {
     },
   });
 
-  const onSubmit = (data: InsertLead) => {
+  const onSubmit = async (data: InsertLead) => {
     console.log('Lead data being submitted:', data);
-    console.log('Visit date value:', data.visitDate);
-    console.log('Visit date type:', typeof data.visitDate);
+    
+    // Check for duplicate phone number
+    try {
+      const response = await fetch(`/api/leads/check-phone/${data.phone}`);
+      const phoneCheck = await response.json();
+      
+      if (phoneCheck.exists) {
+        toast({
+          title: "Duplicate Phone Number",
+          description: `This phone number is already registered with lead: ${phoneCheck.lead?.name}`,
+          variant: "destructive",
+        });
+        form.setError("phone", { 
+          type: "manual", 
+          message: "This phone number is already registered" 
+        });
+        return;
+      }
+    } catch (error) {
+      console.error("Error checking phone number:", error);
+      toast({
+        title: "Validation Error",
+        description: "Could not validate phone number. Please try again.",
+        variant: "destructive",
+      });
+      return;
+    }
+    
     createLeadMutation.mutate(data);
   };
 

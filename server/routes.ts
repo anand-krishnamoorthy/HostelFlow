@@ -15,7 +15,8 @@ import {
   beds,
   bookings,
   rooms,
-  properties
+  properties,
+  leads
 } from "@shared/schema";
 import { eq, desc, and, sql, count } from 'drizzle-orm';
 import { db } from './db';
@@ -240,6 +241,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error fetching leads by status:", error);
       res.status(500).json({ message: "Failed to fetch leads by status" });
+    }
+  });
+
+  app.get('/api/leads/check-phone/:phone', isAuthenticated, async (req, res) => {
+    try {
+      const { phone } = req.params;
+      const existingLead = await db
+        .select()
+        .from(leads)
+        .where(eq(leads.phone, phone))
+        .limit(1);
+      
+      res.json({ 
+        exists: existingLead.length > 0,
+        lead: existingLead[0] || null
+      });
+    } catch (error) {
+      console.error("Error checking phone number:", error);
+      res.status(500).json({ message: "Failed to check phone number" });
     }
   });
 

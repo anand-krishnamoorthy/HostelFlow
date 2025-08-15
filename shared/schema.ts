@@ -114,6 +114,8 @@ export const bookings = pgTable("bookings", {
   permanentAddress: text("permanent_address"),
   emergencyContactName: varchar("emergency_contact_name", { length: 255 }),
   emergencyContactPhone: varchar("emergency_contact_phone", { length: 20 }),
+  alternateContactName: varchar("alternate_contact_name", { length: 255 }),
+  alternateContactPhone: varchar("alternate_contact_phone", { length: 20 }),
   idProofType: varchar("id_proof_type", { length: 50 }).notNull(),
   idProofNumber: varchar("id_proof_number", { length: 100 }).notNull(),
   checkInDate: date("check_in_date").notNull(),
@@ -431,17 +433,41 @@ export const insertBedSchema = createInsertSchema(beds).omit({
   updatedAt: true,
 });
 
-export const insertLeadSchema = createInsertSchema(leads).omit({
-  id: true,
-  createdAt: true,
-  updatedAt: true,
-});
+export const insertLeadSchema = createInsertSchema(leads)
+  .omit({
+    id: true,
+    createdAt: true,
+    updatedAt: true,
+  })
+  .extend({
+    phone: z.string()
+      .min(1, "Phone number is required")
+      .regex(/^[6-9]\d{9}$/, "Please enter a valid 10-digit mobile number starting with 6, 7, 8, or 9"),
+  });
 
-export const insertBookingSchema = createInsertSchema(bookings).omit({
-  id: true,
-  createdAt: true,
-  updatedAt: true,
-});
+export const insertBookingSchema = createInsertSchema(bookings)
+  .omit({
+    id: true,
+    createdAt: true,
+    updatedAt: true,
+  })
+  .extend({
+    guestPhone: z.string()
+      .min(1, "Phone number is required")
+      .regex(/^[6-9]\d{9}$/, "Please enter a valid 10-digit mobile number starting with 6, 7, 8, or 9"),
+    emergencyContactPhone: z.string()
+      .optional()
+      .refine((val) => {
+        if (!val || val === '') return true; // Allow empty
+        return /^[6-9]\d{9}$/.test(val);
+      }, "Please enter a valid 10-digit mobile number starting with 6, 7, 8, or 9"),
+    alternateContactPhone: z.string()
+      .optional()
+      .refine((val) => {
+        if (!val || val === '') return true; // Allow empty
+        return /^[6-9]\d{9}$/.test(val);
+      }, "Please enter a valid 10-digit mobile number starting with 6, 7, 8, or 9"),
+  });
 
 export const insertPaymentSchema = createInsertSchema(payments).omit({
   id: true,
