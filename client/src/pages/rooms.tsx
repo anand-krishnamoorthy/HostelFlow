@@ -55,6 +55,7 @@ const formSchema = z.object({
   amenities: z.array(z.string()).default([]),
   electricityIncluded: z.boolean().default(false),
   electricityRatePerUnit: z.number().min(0, "Rate must be positive").default(0),
+  ebIncludedInRent: z.boolean().default(false),
 });
 
 const bulkFormSchema = z.object({
@@ -67,6 +68,7 @@ const bulkFormSchema = z.object({
     securityDeposit: z.number().min(0, "Security deposit must be non-negative"),
     electricityIncluded: z.boolean().default(false),
     electricityRatePerUnit: z.number().min(0, "Electricity rate must be non-negative").default(0),
+    ebIncludedInRent: z.boolean().default(false),
   })).min(1, "At least one room configuration is required"),
   amenities: z.array(z.string()).default([]),
 });
@@ -128,6 +130,7 @@ export default function RoomsPage() {
       amenities: [],
       electricityIncluded: false,
       electricityRatePerUnit: 0,
+      ebIncludedInRent: false,
     },
   });
 
@@ -145,6 +148,7 @@ export default function RoomsPage() {
       amenities: [],
       electricityIncluded: false,
       electricityRatePerUnit: 0,
+      ebIncludedInRent: false,
     },
   });
 
@@ -162,6 +166,7 @@ export default function RoomsPage() {
           securityDeposit: 0,
           electricityIncluded: false,
           electricityRatePerUnit: 0,
+          ebIncludedInRent: false,
         }
       ],
       amenities: [],
@@ -301,6 +306,7 @@ export default function RoomsPage() {
         propertyId: (editingRoom as any).propertyId,
         amenities: (editingRoom as any).amenities || [],
         electricityIncluded: (editingRoom as any).electricityIncluded || false,
+        ebIncludedInRent: (editingRoom as any).ebIncludedInRent || false,
         electricityRatePerUnit: parseFloat((editingRoom as any).electricityRatePerUnit) || 0,
       });
     }
@@ -752,6 +758,28 @@ export default function RoomsPage() {
                       </FormItem>
                     )}
                   />
+                  
+                  <FormField
+                    control={form.control}
+                    name="ebIncludedInRent"
+                    render={({ field }) => (
+                      <FormItem className="flex items-center justify-between space-y-0">
+                        <div className="space-y-1">
+                          <FormLabel className="text-sm font-medium">EB Included in Rent</FormLabel>
+                          <p className="text-xs text-gray-600">
+                            No electricity charges will be billed separately for this room
+                          </p>
+                        </div>
+                        <FormControl>
+                          <Switch
+                            checked={field.value}
+                            onCheckedChange={field.onChange}
+                            data-testid="switch-eb-included"
+                          />
+                        </FormControl>
+                      </FormItem>
+                    )}
+                  />
                 </div>
 
                 <div className="flex justify-end space-x-2">
@@ -862,6 +890,7 @@ export default function RoomsPage() {
                           securityDeposit: 0,
                           electricityIncluded: false,
                           electricityRatePerUnit: 0,
+                          ebIncludedInRent: false,
                         }
                       ]);
                     }}
@@ -1032,6 +1061,28 @@ export default function RoomsPage() {
                           </FormItem>
                         )}
                       />
+                      
+                      <FormField
+                        control={bulkForm.control}
+                        name={`roomConfigurations.${index}.ebIncludedInRent`}
+                        render={({ field }) => (
+                          <FormItem className="flex items-center justify-between space-y-0">
+                            <div className="space-y-1">
+                              <FormLabel className="text-sm font-medium">EB Included in Rent</FormLabel>
+                              <p className="text-xs text-gray-600">
+                                No electricity charges will be billed separately for this room type
+                              </p>
+                            </div>
+                            <FormControl>
+                              <Switch
+                                checked={field.value}
+                                onCheckedChange={field.onChange}
+                                data-testid={`switch-bulk-eb-included-${index}`}
+                              />
+                            </FormControl>
+                          </FormItem>
+                        )}
+                      />
                     </div>
                   </div>
                 ))}
@@ -1153,13 +1204,20 @@ export default function RoomsPage() {
                     </TableCell>
                     <TableCell>₹{room.monthlyRent}</TableCell>
                     <TableCell>
-                      {room.electricityIncluded ? (
-                        <Badge variant="secondary" className="text-xs">
-                          Custom ₹{room.electricityRatePerUnit}/kWh
-                        </Badge>
-                      ) : (
-                        <span className="text-muted-foreground text-xs">Meter rate</span>
-                      )}
+                      <div className="space-y-1">
+                        {room.electricityIncluded ? (
+                          <Badge variant="secondary" className="text-xs">
+                            Custom ₹{room.electricityRatePerUnit}/kWh
+                          </Badge>
+                        ) : (
+                          <span className="text-muted-foreground text-xs">Meter rate</span>
+                        )}
+                        {(room as any).ebIncludedInRent && (
+                          <Badge variant="outline" className="text-xs text-green-600 border-green-300">
+                            EB Included
+                          </Badge>
+                        )}
+                      </div>
                     </TableCell>
                     <TableCell>
                       {room.isActive ? (
@@ -1462,6 +1520,28 @@ export default function RoomsPage() {
                         Rate to override meter reading rate for this room's billing
                       </p>
                       <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                
+                <FormField
+                  control={editForm.control}
+                  name="ebIncludedInRent"
+                  render={({ field }) => (
+                    <FormItem className="flex items-center justify-between space-y-0">
+                      <div className="space-y-1">
+                        <FormLabel className="text-sm font-medium">EB Included in Rent</FormLabel>
+                        <p className="text-xs text-gray-600">
+                          No electricity charges will be billed separately for this room
+                        </p>
+                      </div>
+                      <FormControl>
+                        <Switch
+                          checked={field.value}
+                          onCheckedChange={field.onChange}
+                          data-testid="switch-edit-eb-included"
+                        />
+                      </FormControl>
                     </FormItem>
                   )}
                 />

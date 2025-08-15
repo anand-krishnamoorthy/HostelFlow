@@ -65,6 +65,7 @@ export const rooms = pgTable("rooms", {
   amenities: text("amenities").array().default(sql`'{}'::text[]`), // ["Airconditioner", "Free Parking", "Washing Machine", "CCTV"]
   electricityIncluded: boolean("electricity_included").notNull().default(false), // Whether electricity charges should be auto-calculated
   electricityRatePerUnit: decimal("electricity_rate_per_unit", { precision: 10, scale: 2 }).default('0'), // Rate per kWh unit
+  ebIncludedInRent: boolean("eb_included_in_rent").notNull().default(false), // Whether electricity bill is included in rent (no separate EB charging)
   isActive: boolean("is_active").notNull().default(true),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
