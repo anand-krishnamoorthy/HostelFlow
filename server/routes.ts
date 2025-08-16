@@ -122,8 +122,47 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get('/api/rooms/available/:propertyId', isAuthenticated, async (req, res) => {
     try {
-      const rooms = await storage.getAvailableRooms(req.params.propertyId);
-      res.json(rooms);
+      // Get rooms with accurate bed availability calculation
+      const roomsWithAvailability = await db
+        .select({
+          id: rooms.id,
+          roomNumber: rooms.roomNumber,
+          roomType: rooms.roomType,
+          totalBeds: rooms.totalBeds,
+          monthlyRent: rooms.monthlyRent,
+          dayRent: rooms.dayRent,
+          securityDeposit: rooms.securityDeposit,
+          isActive: rooms.isActive,
+          // Calculate actual available beds from bed table
+          occupiedBeds: sql<number>`(
+            SELECT COUNT(*) 
+            FROM ${beds} 
+            WHERE ${beds.roomId} = ${rooms.id} 
+            AND ${beds.isOccupied} = true 
+            AND ${beds.isActive} = true
+          )`,
+          availableBeds: sql<number>`(
+            SELECT COUNT(*) 
+            FROM ${beds} 
+            WHERE ${beds.roomId} = ${rooms.id} 
+            AND ${beds.isOccupied} = false 
+            AND ${beds.isActive} = true
+          )`
+        })
+        .from(rooms)
+        .where(
+          and(
+            eq(rooms.propertyId, req.params.propertyId),
+            eq(rooms.isActive, true)
+          )
+        )
+
+        .orderBy(rooms.roomNumber);
+
+      // Filter to only rooms with available beds
+      const availableRooms = roomsWithAvailability.filter(room => room.availableBeds > 0);
+      
+      res.json(availableRooms);
     } catch (error) {
       console.error("Error fetching available rooms:", error);
       res.status(500).json({ message: "Failed to fetch available rooms" });

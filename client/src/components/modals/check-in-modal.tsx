@@ -311,7 +311,7 @@ export function CheckInModal({ open, onOpenChange }: CheckInModalProps) {
                           <SelectContent>
                             {availableRooms.map((room: any) => (
                               <SelectItem key={room.id} value={room.id}>
-                                {room.roomNumber} ({room.totalBeds - room.occupiedBeds} available)
+                                {room.roomNumber} ({room.availableBeds || (room.totalBeds - room.occupiedBeds)} available)
                               </SelectItem>
                             ))}
                           </SelectContent>
