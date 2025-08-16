@@ -730,6 +730,7 @@ export default function InvoicesPage() {
                         <th className="border border-slate-200 p-3 text-left font-semibold text-slate-700">Room</th>
                         <th className="border border-slate-200 p-3 text-center font-semibold text-slate-700">Phone</th>
                         <th className="border border-slate-200 p-3 text-right font-semibold text-green-600">Rent</th>
+                        <th className="border border-slate-200 p-3 text-center font-semibold text-orange-600">Electricity Type</th>
                         <th className="border border-slate-200 p-3 text-right font-semibold text-yellow-600">Electricity</th>
                         <th className="border border-slate-200 p-3 text-right font-semibold text-blue-600">Total</th>
                         <th className="border border-slate-200 p-3 text-center font-semibold text-slate-700">Days</th>
@@ -738,7 +739,7 @@ export default function InvoicesPage() {
                     <tbody>
                       {(!previewData.previews || previewData.previews.length === 0) ? (
                         <tr>
-                          <td colSpan={8} className="border border-slate-200 p-6 text-center text-slate-500">
+                          <td colSpan={9} className="border border-slate-200 p-6 text-center text-slate-500">
                             No customer preview data available. Please try again.
                           </td>
                         </tr>
@@ -775,6 +776,16 @@ export default function InvoicesPage() {
                                 {rentItem && (
                                   <div className="text-xs text-slate-500">
                                     {preview.billingPeriod.proratedDays}/{preview.billingPeriod.totalDaysInMonth} days
+                                  </div>
+                                )}
+                              </td>
+                              <td className="border border-slate-200 p-3 text-center">
+                                <div className="font-medium text-orange-600 text-sm">
+                                  {preview.electricityType || 'N/A'}
+                                </div>
+                                {preview.electricityType === 'Day Rent' && (
+                                  <div className="text-xs text-orange-500 mt-1">
+                                    Day-based billing
                                   </div>
                                 )}
                               </td>
@@ -815,6 +826,7 @@ export default function InvoicesPage() {
                               return sum + (rentItem ? parseFloat(rentItem.amount) : 0);
                             }, 0))}
                           </td>
+                          <td className="border border-slate-200 p-3"></td>
                           <td className="border border-slate-200 p-3 text-right font-bold text-yellow-600">
                             {formatCurrency(previewData.previews.reduce((sum: number, p: any) => {
                               const electricityItem = p.items.find((item: any) => item.itemType === 'electricity');

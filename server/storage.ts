@@ -1150,6 +1150,31 @@ export class DatabaseStorage implements IStorage {
     // Get room details for the preview
     const roomDetails = roomData[0] || await db.select().from(rooms).where(eq(rooms.id, booking.roomId)).then(r => r[0]);
 
+    // Determine electricity type based on room configuration and booking type
+    let electricityType = 'N/A';
+    if (roomDetails) {
+      if (booking.isDayRentBooking) {
+        electricityType = 'Day Rent';
+      } else {
+        switch (roomDetails.electricityBillingType) {
+          case 'meter_reading':
+            electricityType = 'Monthly - Meter Reading';
+            break;
+          case 'room_rate':
+            electricityType = 'Monthly - Room Rate';
+            break;
+          case 'included_in_rent':
+            electricityType = 'Monthly - Included in Rent';
+            break;
+          case 'bimonthly_fixed':
+            electricityType = 'Monthly - Bimonthly Fixed';
+            break;
+          default:
+            electricityType = 'Monthly - Meter Reading';
+        }
+      }
+    }
+
     return {
       customer: {
         name: booking.guestName,
@@ -1164,6 +1189,7 @@ export class DatabaseStorage implements IStorage {
         totalBeds: roomDetails.totalBeds,
         occupiedBeds: roomDetails.occupiedBeds
       } : null,
+      electricityType,
       billingPeriod: {
         start: actualBillingStart.toISOString().split('T')[0],
         end: billingPeriodEnd.toISOString().split('T')[0],
