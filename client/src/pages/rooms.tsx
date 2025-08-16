@@ -604,7 +604,18 @@ export default function RoomsPage() {
                     render={({ field }) => (
                       <FormItem>
                         <FormLabel>Room Type</FormLabel>
-                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                        <Select onValueChange={(value) => {
+                          field.onChange(value);
+                          // Auto-set total beds based on room type
+                          const bedCount = {
+                            'single': 1,
+                            'double': 2,
+                            'triple': 3,
+                            'quad': 4,
+                            'quintuple': 5
+                          }[value] || 1;
+                          form.setValue('totalBeds', bedCount);
+                        }} defaultValue={field.value}>
                           <FormControl>
                             <SelectTrigger data-testid="select-room-type">
                               <SelectValue placeholder="Select room type" />
@@ -655,7 +666,7 @@ export default function RoomsPage() {
                     name="totalBeds"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Total Beds</FormLabel>
+                        <FormLabel>Total Beds <span className="text-xs text-muted-foreground">(auto-set by room type)</span></FormLabel>
                         <FormControl>
                           <Input
                             {...field}
@@ -664,6 +675,7 @@ export default function RoomsPage() {
                             max="5"
                             onChange={(e) => field.onChange(parseInt(e.target.value) || 1)}
                             data-testid="input-total-beds"
+                            className="bg-muted"
                           />
                         </FormControl>
                         <FormMessage />
