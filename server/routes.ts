@@ -1161,6 +1161,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const { bookingId, month } = req.body;
       
+      console.log('[DEBUG Backend] Manual invoice request:', { bookingId, month });
+      
       if (!bookingId || !month) {
         return res.status(400).json({ message: 'Booking ID and month are required' });
       }

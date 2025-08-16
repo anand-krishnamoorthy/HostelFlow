@@ -381,6 +381,11 @@ export default function InvoicesPage() {
       return;
     }
 
+    console.log('[DEBUG Frontend] Creating manual invoice with:', {
+      bookingId: selectedBookingId,
+      month: manualInvoiceMonth
+    });
+
     createManualInvoiceMutation.mutate({
       bookingId: selectedBookingId,
       month: manualInvoiceMonth
