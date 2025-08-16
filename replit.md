@@ -78,6 +78,12 @@ Preferred communication style: Simple, everyday language.
 - **Enhanced User Interface**: New navigation sections for invoice and electricity management with intuitive forms and data visualization
 - **Database Expansion**: Added invoices, invoice_items, and electricity_charges tables with proper relationships to existing entities
 
+## Test Cases Documentation
+- **Comprehensive Test Suite**: Created detailed test cases covering all system modules including authentication, property management, room/bed operations, lead conversion, guest check-in, booking management, transfers, billing, and analytics
+- **Test Coverage**: 65+ test cases organized by functional areas with specific objectives, steps, and expected outcomes
+- **Regression Testing**: Defined critical paths and edge cases for system validation
+- **User Experience Testing**: Included UI/UX validation for form layouts, responsive design, and user workflow optimization
+
 ## Recent Improvements (August 2025)
 - **Automatic Bed Creation**: Beds are now automatically created when rooms are added, eliminating the need for separate bed initialization
 - **Streamlined Workflow**: Removed redundant "Initialize All Beds" functionality and updated bed master interface descriptions
