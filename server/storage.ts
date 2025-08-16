@@ -1161,8 +1161,10 @@ export class DatabaseStorage implements IStorage {
             
             if (totalElectricityAmount > 0) {
               const sharedElectricityAmount = totalElectricityAmount / numberOfOccupants;
+              // Prorate electricity charges based on guest's stay duration in the billing period
+              const proratedElectricityAmount = (sharedElectricityAmount * proratedDays) / totalDaysInMonth;
               
-              let description = `Electricity consumption for ${booking.guestName} (shared among ${numberOfOccupants} occupants)\nMeter: ${reading.meterNumber}`;
+              let description = `Electricity consumption for ${booking.guestName} (${proratedDays}/${totalDaysInMonth} days, shared among ${numberOfOccupants} occupants)\nMeter: ${reading.meterNumber}`;
               if (unitsConsumed > 0) {
                 description += `, Units: ${reading.unitsConsumed}, Rate: ₹${effectiveRate}`;
               }
@@ -1175,13 +1177,15 @@ export class DatabaseStorage implements IStorage {
                 description: description,
                 quantity: unitsConsumed > 0 ? unitsConsumed / numberOfOccupants : 1,
                 unitRate: effectiveRate > 0 ? effectiveRate : totalElectricityAmount,
-                amount: sharedElectricityAmount,
+                amount: proratedElectricityAmount,
                 meterNumber: reading.meterNumber,
                 totalUnits: unitsConsumed,
                 totalElectricity: totalElectricityAmount,
-                numberOfOccupants
+                numberOfOccupants,
+                proratedDays,
+                totalDaysInMonth
               });
-              totalAmount += sharedElectricityAmount;
+              totalAmount += proratedElectricityAmount;
             }
           }
           break;
@@ -1201,18 +1205,22 @@ export class DatabaseStorage implements IStorage {
             
             if (roomElectricityTotal > 0) {
               const sharedRoomAmount = roomElectricityTotal / numberOfOccupants;
+              // Prorate room electricity charges based on guest's stay duration in the billing period
+              const proratedRoomElectricityAmount = (sharedRoomAmount * proratedDays) / totalDaysInMonth;
               
               items.push({
                 itemType: 'electricity',
-                description: `Room electricity charges for ${booking.guestName} (shared among ${numberOfOccupants} occupants)\nBase: ₹${baseCharge}${charge.hasAC ? `, AC: ₹${acCharge}` : ''}`,
+                description: `Room electricity charges for ${booking.guestName} (${proratedDays}/${totalDaysInMonth} days, shared among ${numberOfOccupants} occupants)\nBase: ₹${baseCharge}${charge.hasAC ? `, AC: ₹${acCharge}` : ''}`,
                 quantity: 1,
                 unitRate: roomElectricityTotal,
-                amount: sharedRoomAmount,
+                amount: proratedRoomElectricityAmount,
                 totalUnits: 1,
                 totalElectricity: roomElectricityTotal,
-                numberOfOccupants
+                numberOfOccupants,
+                proratedDays,
+                totalDaysInMonth
               });
-              totalAmount += sharedRoomAmount;
+              totalAmount += proratedRoomElectricityAmount;
             }
           }
           break;
