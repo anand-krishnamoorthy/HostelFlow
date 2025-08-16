@@ -1353,7 +1353,6 @@ export default function RoomsPage() {
                 <TableHead>Occupancy</TableHead>
                 <TableHead>Amenities</TableHead>
                 <TableHead>Monthly Rent</TableHead>
-                <TableHead>Electricity</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead>Actions</TableHead>
               </TableRow>
@@ -1390,26 +1389,10 @@ export default function RoomsPage() {
                     </TableCell>
                     <TableCell>₹{room.monthlyRent}</TableCell>
                     <TableCell>
-                      <div className="space-y-1">
-                        {room.electricityIncluded ? (
-                          <Badge variant="secondary" className="text-xs">
-                            Custom ₹{room.electricityRatePerUnit}/kWh
-                          </Badge>
-                        ) : (
-                          <span className="text-muted-foreground text-xs">Meter rate</span>
-                        )}
-                        {(room as any).ebIncludedInRent && (
-                          <Badge variant="outline" className="text-xs text-green-600 border-green-300">
-                            EB Included
-                          </Badge>
-                        )}
-                      </div>
-                    </TableCell>
-                    <TableCell>
                       {room.isActive ? (
                         <Badge variant="default" className="bg-green-500">Active</Badge>
                       ) : (
-                        <Badge variant="secondary">Inactive</Badge>
+                        <Badge variant="secondary" className="bg-orange-500 text-white">Under Maintenance</Badge>
                       )}
                     </TableCell>
                     <TableCell>
@@ -1435,7 +1418,7 @@ export default function RoomsPage() {
                           ) : (
                             <ToggleRight className="h-3 w-3 mr-1" />
                           )}
-                          {room.isActive ? 'Deactivate' : 'Activate'}
+                          {room.isActive ? 'Under Maintenance' : 'Activate'}
                         </Button>
                       </div>
                     </TableCell>
@@ -1444,7 +1427,7 @@ export default function RoomsPage() {
               })}
               {paginatedRooms.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={10} className="text-center py-8">
+                  <TableCell colSpan={9} className="text-center py-8">
                     <div className="text-muted-foreground">
                       {searchTerm || selectedProperty !== 'all'
                         ? 'No rooms found matching your filters.'

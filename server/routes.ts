@@ -1424,12 +1424,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
-      // Verify room capacity
+      // Verify room capacity and maintenance status
       const room = await storage.getRoom(bed.roomId);
       if (!room) {
         return res.status(200).json({ 
           available: false, 
           reason: "Room not found" 
+        });
+      }
+
+      // Check if room is under maintenance
+      if (!room.isActive) {
+        return res.status(200).json({ 
+          available: false, 
+          reason: "Room is under maintenance" 
         });
       }
 

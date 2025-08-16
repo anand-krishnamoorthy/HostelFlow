@@ -1307,6 +1307,7 @@ export class DatabaseStorage implements IStorage {
       .where(and(
         eq(rooms.propertyId, propertyId),
         eq(beds.isActive, true),
+        eq(rooms.isActive, true), // Exclude rooms under maintenance
         eq(beds.isOccupied, false),
         sql`${beds.id} != ${currentBedId}`
       ))
