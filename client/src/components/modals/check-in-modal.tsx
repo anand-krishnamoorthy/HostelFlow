@@ -65,6 +65,7 @@ export function CheckInModal({ open, onOpenChange }: CheckInModalProps) {
       idProofType: "",
       idProofNumber: "",
       checkInDate: new Date().toISOString().split('T')[0],
+      checkOutDate: "",
       monthlyRent: "0",
       dayRent: "0",
       isDayRentBooking: false,
@@ -223,7 +224,21 @@ export function CheckInModal({ open, onOpenChange }: CheckInModalProps) {
   const dayRent = parseFloat(form.watch("dayRent") || "0");
   const isDayRentBooking = form.watch("isDayRentBooking");
   const securityDeposit = parseFloat(form.watch("securityDeposit") || "0");
-  const rentAmount = isDayRentBooking ? dayRent : monthlyRent;
+  const checkInDate = form.watch("checkInDate");
+  const checkOutDate = form.watch("checkOutDate");
+  
+  // Calculate number of days for day rent booking
+  const calculateDays = () => {
+    if (!isDayRentBooking || !checkInDate || !checkOutDate) return 1;
+    const checkIn = new Date(checkInDate);
+    const checkOut = new Date(checkOutDate);
+    const diffTime = Math.abs(checkOut.getTime() - checkIn.getTime());
+    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+    return diffDays || 1; // Minimum 1 day
+  };
+  
+  const numberOfDays = calculateDays();
+  const rentAmount = isDayRentBooking ? (dayRent * numberOfDays) : monthlyRent;
   const totalAmount = rentAmount + securityDeposit;
 
   return (
@@ -446,6 +461,21 @@ export function CheckInModal({ open, onOpenChange }: CheckInModalProps) {
                     </FormItem>
                   )}
                 />
+                {isDayRentBooking && (
+                  <FormField
+                    control={form.control}
+                    name="checkOutDate"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Check-out Date *</FormLabel>
+                        <FormControl>
+                          <Input type="date" {...field} value={field.value || ''} data-testid="input-checkout-date" />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                )}
               </div>
             </div>
 
@@ -722,25 +752,22 @@ export function CheckInModal({ open, onOpenChange }: CheckInModalProps) {
                     </FormItem>
                   )}
                 />
-                <FormField
-                  control={form.control}
-                  name="advanceAmount"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>{isDayRentBooking ? "Total (Day Rent + Deposit)" : "Total (Monthly + Deposit)"}</FormLabel>
-                      <FormControl>
-                        <Input 
-                          type="number" 
-                          value={totalAmount.toString()}
-                          readOnly
-                          className="bg-slate-100 font-semibold"
-                          data-testid="input-total-amount"
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+                <div className="text-center">
+                  <p className="text-sm text-muted-foreground mb-1">
+                    {isDayRentBooking ? (
+                      <>
+                        Total (Day Rent × {numberOfDays} day{numberOfDays !== 1 ? 's' : ''} + Deposit)
+                        <br />
+                        <span className="text-xs">₹{dayRent} × {numberOfDays} + ₹{securityDeposit}</span>
+                      </>
+                    ) : (
+                      'Total (Monthly + Deposit)'
+                    )}
+                  </p>
+                  <p className="text-2xl font-bold text-primary">
+                    ₹{totalAmount.toFixed(2)}
+                  </p>
+                </div>
               </div>
             </div>
 
