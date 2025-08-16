@@ -1095,6 +1095,15 @@ export class DatabaseStorage implements IStorage {
       
       const numberOfOccupants = roomBookings.length;
       
+      // For property-wide meter readings, we need to get total occupants across the entire property
+      const propertyBookings = await db.select().from(bookings)
+        .where(and(
+          eq(bookings.propertyId, booking.propertyId),
+          eq(bookings.status, 'active')
+        ));
+      
+      const totalPropertyOccupants = propertyBookings.length;
+      
       // Handle different electricity billing types
       switch (roomDetails.electricityBillingType) {
         case 'bimonthly_fixed':
@@ -1121,18 +1130,25 @@ export class DatabaseStorage implements IStorage {
           for (const reading of bimonthlyReadings) {
             const bimonthlyCharge = parseFloat(reading.bimonthlyCharges?.toString() || '0');
             if (bimonthlyCharge > 0) {
-              const sharedBimonthlyAmount = bimonthlyCharge / numberOfOccupants;
+              // Determine if this is a property-wide reading (roomId is null) or room-specific
+              const isPropertyWideReading = reading.roomId === null;
+              const occupantsToShareWith = isPropertyWideReading ? totalPropertyOccupants : numberOfOccupants;
+              const sharedBimonthlyAmount = bimonthlyCharge / occupantsToShareWith;
+              
+              const shareDescription = isPropertyWideReading 
+                ? `shared among ${totalPropertyOccupants} guests in property`
+                : `shared among ${numberOfOccupants} occupants in room`;
               
               items.push({
                 itemType: 'electricity',
-                description: `Bimonthly electricity charges for ${booking.guestName} (shared among ${numberOfOccupants} occupants)\nMeter: ${reading.meterNumber}, Total: ₹${bimonthlyCharge}`,
+                description: `Bimonthly electricity charges for ${booking.guestName} (${shareDescription})\nMeter: ${reading.meterNumber}, Total: ₹${bimonthlyCharge}`,
                 quantity: 1,
                 unitRate: sharedBimonthlyAmount,
                 amount: sharedBimonthlyAmount,
                 meterNumber: reading.meterNumber,
                 totalUnits: 1,
                 totalElectricity: bimonthlyCharge,
-                numberOfOccupants
+                numberOfOccupants: occupantsToShareWith
               });
               totalAmount += sharedBimonthlyAmount;
             }
@@ -1184,11 +1200,18 @@ export class DatabaseStorage implements IStorage {
             }
             
             if (totalElectricityAmount > 0) {
-              const sharedElectricityAmount = totalElectricityAmount / numberOfOccupants;
+              // Determine if this is a property-wide reading (roomId is null) or room-specific
+              const isPropertyWideReading = reading.roomId === null;
+              const occupantsToShareWith = isPropertyWideReading ? totalPropertyOccupants : numberOfOccupants;
+              const sharedElectricityAmount = totalElectricityAmount / occupantsToShareWith;
               // Prorate electricity charges based on guest's stay duration in the billing period
               const proratedElectricityAmount = (sharedElectricityAmount * proratedDays) / totalDaysInMonth;
               
-              let description = `Electricity consumption for ${booking.guestName} (${proratedDays}/${totalDaysInMonth} days, shared among ${numberOfOccupants} occupants)\nMeter: ${reading.meterNumber}`;
+              const shareDescription = isPropertyWideReading 
+                ? `shared among ${totalPropertyOccupants} guests in property`
+                : `shared among ${numberOfOccupants} occupants in room`;
+              
+              let description = `Electricity consumption for ${booking.guestName} (${proratedDays}/${totalDaysInMonth} days, ${shareDescription})\nMeter: ${reading.meterNumber}`;
               if (unitsConsumed > 0) {
                 description += `, Units: ${reading.unitsConsumed}, Rate: ₹${effectiveRate}`;
               }
@@ -1199,13 +1222,13 @@ export class DatabaseStorage implements IStorage {
               items.push({
                 itemType: 'electricity',
                 description: description,
-                quantity: unitsConsumed > 0 ? unitsConsumed / numberOfOccupants : 1,
+                quantity: unitsConsumed > 0 ? unitsConsumed / occupantsToShareWith : 1,
                 unitRate: effectiveRate > 0 ? effectiveRate : totalElectricityAmount,
                 amount: proratedElectricityAmount,
                 meterNumber: reading.meterNumber,
                 totalUnits: unitsConsumed,
                 totalElectricity: totalElectricityAmount,
-                numberOfOccupants,
+                numberOfOccupants: occupantsToShareWith,
                 proratedDays,
                 totalDaysInMonth
               });
