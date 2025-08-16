@@ -265,11 +265,68 @@ export function CheckInModal({ open, onOpenChange }: CheckInModalProps) {
     const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
     return diffDays || 1; // Minimum 1 day
   };
+
+  // Calculate prorated rent for monthly bookings based on check-in date
+  const calculateProratedRent = () => {
+    if (isDayRentBooking) {
+      return dayRent * calculateDays();
+    }
+    
+    if (!checkInDate) return monthlyRent;
+    
+    const checkInDateObj = new Date(checkInDate);
+    const year = checkInDateObj.getFullYear();
+    const month = checkInDateObj.getMonth();
+    const checkInDay = checkInDateObj.getDate();
+    
+    // Get total days in the month
+    const lastDayOfMonth = new Date(year, month + 1, 0).getDate();
+    
+    // Calculate remaining days in the month (including check-in day)
+    const remainingDays = lastDayOfMonth - checkInDay + 1;
+    
+    // Calculate prorated rent
+    const proratedRent = (monthlyRent * remainingDays) / lastDayOfMonth;
+    
+    return Math.round(proratedRent * 100) / 100; // Round to 2 decimal places
+  };
   
   const numberOfDays = calculateDays();
-  const rentAmount = isDayRentBooking ? (dayRent * numberOfDays) : monthlyRent;
+  const rentAmount = calculateProratedRent();
   const effectiveSecurityDeposit = isDayRentBooking ? 0 : securityDeposit;
   const totalAmount = rentAmount + effectiveSecurityDeposit;
+
+  // Calculate prorated details for display
+  const getProratedDetails = () => {
+    if (isDayRentBooking) {
+      return {
+        isProrated: false,
+        description: `Day Rent × ${numberOfDays} day${numberOfDays !== 1 ? 's' : ''}`,
+        calculation: `₹${dayRent} × ${numberOfDays}`
+      };
+    }
+    
+    if (!checkInDate) return { isProrated: false, description: 'Monthly Rent', calculation: `₹${monthlyRent}` };
+    
+    const checkInDateObj = new Date(checkInDate);
+    const year = checkInDateObj.getFullYear();
+    const month = checkInDateObj.getMonth();
+    const checkInDay = checkInDateObj.getDate();
+    const lastDayOfMonth = new Date(year, month + 1, 0).getDate();
+    const remainingDays = lastDayOfMonth - checkInDay + 1;
+    
+    if (remainingDays === lastDayOfMonth) {
+      return { isProrated: false, description: 'Full Monthly Rent', calculation: `₹${monthlyRent}` };
+    }
+    
+    return {
+      isProrated: true,
+      description: `Prorated Rent (${remainingDays}/${lastDayOfMonth} days)`,
+      calculation: `₹${monthlyRent} × ${remainingDays}/${lastDayOfMonth}`
+    };
+  };
+
+  const proratedDetails = getProratedDetails();
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
