@@ -34,7 +34,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { Plus, Upload, Zap, Calculator, FileText } from 'lucide-react';
+import { Plus, Upload, Zap, Calculator, FileText, Trash2 } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -148,8 +148,47 @@ export default function MeterReadingsPage() {
     },
   });
 
+  const deleteMutation = useMutation({
+    mutationFn: async (id: string) => {
+      await apiRequest('DELETE', `/api/meter-readings/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/meter-readings'] });
+      toast({
+        title: "Success",
+        description: "Meter reading deleted successfully",
+      });
+    },
+    onError: (error: any) => {
+      console.error('Error deleting meter reading:', error);
+      const errorMessage = error?.response?.data?.message || "Failed to delete meter reading";
+      const hasInvoices = error?.response?.data?.hasInvoices;
+      
+      toast({
+        title: hasInvoices ? "Cannot Delete" : "Error",
+        description: errorMessage,
+        variant: "destructive",
+      });
+    },
+  });
+
   const onSubmit = (data: FormData) => {
     createMutation.mutate(data);
+  };
+
+  const handleDeleteReading = (id: string, isProcessed: boolean) => {
+    if (isProcessed) {
+      toast({
+        title: "Cannot Delete",
+        description: "Processed meter readings cannot be deleted as they may be included in generated invoices.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (window.confirm("Are you sure you want to delete this meter reading? This action cannot be undone.")) {
+      deleteMutation.mutate(id);
+    }
   };
 
   const filteredReadings = meterReadings.filter((reading: MeterReading) => {
@@ -535,6 +574,7 @@ export default function MeterReadingsPage() {
                 <TableHead>Bimonthly EB</TableHead>
                 <TableHead>Period</TableHead>
                 <TableHead>Status</TableHead>
+                <TableHead>Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -565,12 +605,24 @@ export default function MeterReadingsPage() {
                         {reading.isProcessed ? 'Processed' : 'Pending'}
                       </Badge>
                     </TableCell>
+                    <TableCell>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => handleDeleteReading(reading.id, reading.isProcessed)}
+                        disabled={deleteMutation.isPending}
+                        className="text-red-600 hover:text-red-700 hover:bg-red-50"
+                        data-testid={`button-delete-${reading.id}`}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </TableCell>
                   </TableRow>
                 );
               })}
               {filteredReadings.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={10} className="text-center py-8">
+                  <TableCell colSpan={11} className="text-center py-8">
                     <div className="text-muted-foreground">
                       {searchTerm || selectedProperty !== 'all'
                         ? 'No meter readings found matching your filters.'

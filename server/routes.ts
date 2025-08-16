@@ -1320,6 +1320,34 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.delete('/api/meter-readings/:id', isAuthenticated, async (req, res) => {
+    try {
+      const { id } = req.params;
+      
+      // Check if meter reading can be deleted
+      const canDelete = await storage.canDeleteMeterReading(id);
+      
+      if (!canDelete.canDelete) {
+        return res.status(400).json({ 
+          message: canDelete.reason,
+          hasInvoices: canDelete.hasInvoices 
+        });
+      }
+      
+      // Delete the meter reading
+      const deleted = await storage.deleteMeterReading(id);
+      
+      if (!deleted) {
+        return res.status(404).json({ message: "Meter reading not found" });
+      }
+      
+      res.json({ message: "Meter reading deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting meter reading:", error);
+      res.status(500).json({ message: "Failed to delete meter reading" });
+    }
+  });
+
   // Object storage routes for file uploads
   app.post("/api/objects/upload", isAuthenticated, async (req, res) => {
     try {

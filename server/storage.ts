@@ -1383,6 +1383,44 @@ export class DatabaseStorage implements IStorage {
     return processedReading;
   }
 
+  async canDeleteMeterReading(id: string): Promise<{
+    canDelete: boolean;
+    reason?: string;
+    hasInvoices?: boolean;
+  }> {
+    // Check if any invoices exist that might reference this meter reading
+    // This is a simple check - in a more complex system, you might need to check invoice_items
+    const reading = await db.select().from(meterReadings).where(eq(meterReadings.id, id)).limit(1);
+    
+    if (reading.length === 0) {
+      return { canDelete: false, reason: "Meter reading not found" };
+    }
+
+    const meterReading = reading[0];
+    
+    // Check if reading is already processed (which might indicate it's been used in invoicing)
+    if (meterReading.isProcessed) {
+      return { 
+        canDelete: false, 
+        reason: "Cannot delete processed meter reading as it may be included in generated invoices",
+        hasInvoices: true
+      };
+    }
+
+    return { canDelete: true };
+  }
+
+  async deleteMeterReading(id: string): Promise<boolean> {
+    const canDelete = await this.canDeleteMeterReading(id);
+    
+    if (!canDelete.canDelete) {
+      throw new Error(canDelete.reason || "Cannot delete meter reading");
+    }
+
+    const result = await db.delete(meterReadings).where(eq(meterReadings.id, id));
+    return result.rowCount ? result.rowCount > 0 : false;
+  }
+
   // Communication operations
   async getCommunications(): Promise<any[]> {
     return await db.select().from(communications).orderBy(desc(communications.createdAt));
