@@ -135,6 +135,7 @@ export default function RoomsPage() {
       floor: 'Ground',
       totalBeds: 1,
       monthlyRent: 0,
+      dayRent: 0,
       securityDeposit: 0,
       propertyId: '',
       amenities: [],
@@ -144,6 +145,32 @@ export default function RoomsPage() {
       ebIncludedInRent: false,
     },
   });
+
+  // Function to generate next room number based on property
+  const generateRoomNumber = async (propertyId: string) => {
+    if (!propertyId) return '';
+    
+    const property = properties.find(p => p.id === propertyId);
+    if (!property) return '';
+    
+    const propertyPrefix = property.name.substring(0, 3).toUpperCase();
+    const existingRoomsForProperty = rooms.filter(room => room.propertyId === propertyId);
+    const nextRoomNumber = existingRoomsForProperty.length + 1;
+    
+    return `${propertyPrefix}R${nextRoomNumber}`;
+  };
+
+  // Watch for property changes to auto-generate room number
+  const selectedPropertyId = form.watch('propertyId');
+  useEffect(() => {
+    if (selectedPropertyId) {
+      generateRoomNumber(selectedPropertyId).then(roomNumber => {
+        if (roomNumber) {
+          form.setValue('roomNumber', roomNumber);
+        }
+      });
+    }
+  }, [selectedPropertyId, rooms, properties]);
 
   // Edit form
   const editForm = useForm<FormData>({
@@ -545,30 +572,30 @@ export default function RoomsPage() {
         </div>
       </div>
 
-      {/* Add Room Dialog */}
+      {/* Add Room Dialog - Redesigned Compact Layout */}
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-        <DialogContent className="sm:max-w-[800px] max-h-[90vh] overflow-y-auto">
+        <DialogContent className="sm:max-w-[900px] max-h-[85vh]">
           <DialogHeader>
             <DialogTitle>Add New Room</DialogTitle>
           </DialogHeader>
           <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
               
-              {/* Basic Information Section */}
-              <div className="space-y-4">
-                <h4 className="text-sm font-semibold text-slate-900 border-b pb-2">Basic Information</h4>
+              {/* Basic Information Section - Compact Grid */}
+              <div className="space-y-3">
+                <h4 className="text-sm font-semibold text-slate-900 border-b pb-1">Basic Information</h4>
                 
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                <div className="grid grid-cols-4 gap-3">
                   <FormField
                     control={form.control}
                     name="propertyId"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Property</FormLabel>
+                        <FormLabel className="text-xs">Property</FormLabel>
                         <Select onValueChange={field.onChange} defaultValue={field.value}>
                           <FormControl>
-                            <SelectTrigger data-testid="select-property">
-                              <SelectValue placeholder="Select a property" />
+                            <SelectTrigger data-testid="select-property" className="h-9">
+                              <SelectValue placeholder="Select property" />
                             </SelectTrigger>
                           </FormControl>
                           <SelectContent>
@@ -589,9 +616,15 @@ export default function RoomsPage() {
                     name="roomNumber"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Room Number</FormLabel>
+                        <FormLabel className="text-xs">Room Number</FormLabel>
                         <FormControl>
-                          <Input {...field} placeholder="e.g., 101, A-12" data-testid="input-room-number" />
+                          <Input 
+                            {...field} 
+                            placeholder="Auto-generated" 
+                            data-testid="input-room-number" 
+                            className="h-9 bg-slate-50"
+                            readOnly
+                          />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
@@ -603,48 +636,41 @@ export default function RoomsPage() {
                     name="roomType"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Room Type</FormLabel>
+                        <FormLabel className="text-xs">Room Type</FormLabel>
                         <Select onValueChange={(value) => {
                           field.onChange(value);
-                          // Auto-set total beds based on room type
                           const bedCount = {
-                            'single': 1,
-                            'double': 2,
-                            'triple': 3,
-                            'quad': 4,
-                            'quintuple': 5
+                            'single': 1, 'double': 2, 'triple': 3, 'quad': 4, 'quintuple': 5
                           }[value] || 1;
                           form.setValue('totalBeds', bedCount);
                         }} defaultValue={field.value}>
                           <FormControl>
-                            <SelectTrigger data-testid="select-room-type">
-                              <SelectValue placeholder="Select room type" />
+                            <SelectTrigger data-testid="select-room-type" className="h-9">
+                              <SelectValue placeholder="Select type" />
                             </SelectTrigger>
                           </FormControl>
                           <SelectContent>
-                            <SelectItem value="single">Single (1 Bed)</SelectItem>
-                            <SelectItem value="double">Double (2 Beds)</SelectItem>
-                            <SelectItem value="triple">Triple (3 Beds)</SelectItem>
-                            <SelectItem value="quad">Quad (4 Beds)</SelectItem>
-                            <SelectItem value="quintuple">Quintuple (5 Beds)</SelectItem>
+                            <SelectItem value="single">Single</SelectItem>
+                            <SelectItem value="double">Double</SelectItem>
+                            <SelectItem value="triple">Triple</SelectItem>
+                            <SelectItem value="quad">Quad</SelectItem>
+                            <SelectItem value="quintuple">Quintuple</SelectItem>
                           </SelectContent>
                         </Select>
                         <FormMessage />
                       </FormItem>
                     )}
                   />
-                </div>
-                
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+
                   <FormField
                     control={form.control}
                     name="floor"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Floor</FormLabel>
+                        <FormLabel className="text-xs">Floor</FormLabel>
                         <Select onValueChange={field.onChange} defaultValue={field.value}>
                           <FormControl>
-                            <SelectTrigger data-testid="select-floor">
+                            <SelectTrigger data-testid="select-floor" className="h-9">
                               <SelectValue placeholder="Select floor" />
                             </SelectTrigger>
                           </FormControl>
@@ -660,13 +686,15 @@ export default function RoomsPage() {
                       </FormItem>
                     )}
                   />
+                </div>
 
+                <div className="grid grid-cols-4 gap-3">
                   <FormField
                     control={form.control}
                     name="totalBeds"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Total Beds <span className="text-xs text-muted-foreground">(auto-set by room type)</span></FormLabel>
+                        <FormLabel className="text-xs">Total Beds</FormLabel>
                         <FormControl>
                           <Input
                             {...field}
@@ -675,27 +703,21 @@ export default function RoomsPage() {
                             max="5"
                             onChange={(e) => field.onChange(parseInt(e.target.value) || 1)}
                             data-testid="input-total-beds"
-                            className="bg-muted"
+                            className="h-9 bg-slate-50"
+                            readOnly
                           />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
                     )}
                   />
-                </div>
-              </div>
 
-              {/* Pricing Section */}
-              <div className="space-y-4">
-                <h4 className="text-sm font-semibold text-slate-900 border-b pb-2">Pricing Information</h4>
-                
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                   <FormField
                     control={form.control}
                     name="monthlyRent"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Monthly Rent (₹)</FormLabel>
+                        <FormLabel className="text-xs">Monthly Rent (₹)</FormLabel>
                         <FormControl>
                           <Input
                             {...field}
@@ -704,6 +726,7 @@ export default function RoomsPage() {
                             step="100"
                             onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
                             data-testid="input-monthly-rent"
+                            className="h-9"
                           />
                         </FormControl>
                         <FormMessage />
@@ -716,7 +739,7 @@ export default function RoomsPage() {
                     name="dayRent"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Day Rent (₹)</FormLabel>
+                        <FormLabel className="text-xs">Day Rent (₹)</FormLabel>
                         <FormControl>
                           <Input
                             {...field}
@@ -725,6 +748,7 @@ export default function RoomsPage() {
                             step="10"
                             onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
                             data-testid="input-day-rent"
+                            className="h-9"
                           />
                         </FormControl>
                         <FormMessage />
@@ -737,7 +761,7 @@ export default function RoomsPage() {
                     name="securityDeposit"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Security Deposit (₹)</FormLabel>
+                        <FormLabel className="text-xs">Security Deposit (₹)</FormLabel>
                         <FormControl>
                           <Input
                             {...field}
@@ -746,6 +770,7 @@ export default function RoomsPage() {
                             step="100"
                             onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
                             data-testid="input-security-deposit"
+                            className="h-9"
                           />
                         </FormControl>
                         <FormMessage />
@@ -755,16 +780,16 @@ export default function RoomsPage() {
                 </div>
               </div>
 
-              {/* Amenities Section */}
-              <div className="space-y-4">
-                <h4 className="text-sm font-semibold text-slate-900 border-b pb-2">Room Amenities</h4>
+              {/* Amenities Section - Horizontal Layout */}
+              <div className="space-y-2">
+                <h4 className="text-sm font-semibold text-slate-900 border-b pb-1">Room Amenities</h4>
                 
                 <FormField
                   control={form.control}
                   name="amenities"
                   render={({ field }) => (
                     <FormItem>
-                      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                      <div className="flex flex-wrap gap-4">
                         {AVAILABLE_AMENITIES.map((amenity) => (
                           <div key={amenity} className="flex items-center space-x-2">
                             <Checkbox
@@ -782,7 +807,7 @@ export default function RoomsPage() {
                             />
                             <label
                               htmlFor={amenity}
-                              className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
+                              className="text-sm font-medium leading-none cursor-pointer"
                             >
                               {amenity}
                             </label>
@@ -795,127 +820,116 @@ export default function RoomsPage() {
                 />
               </div>
 
-              {/* Electricity Configuration */}
-              <div className="space-y-4">
-                <h4 className="text-sm font-semibold text-slate-900 border-b pb-2 flex items-center gap-2">
+              {/* Electricity Configuration - Horizontal Layout */}
+              <div className="space-y-2">
+                <h4 className="text-sm font-semibold text-slate-900 border-b pb-1 flex items-center gap-2">
                   <Zap className="h-4 w-4 text-orange-600" />
                   Electricity Configuration
                 </h4>
                 
-                <div className="border rounded-lg p-4 space-y-4">
-                  <FormField
-                    control={form.control}
-                    name="electricityBillingType"
-                    render={({ field }) => (
-                      <FormItem className="space-y-3">
-                        <FormLabel>Choose electricity billing method</FormLabel>
-                        <FormControl>
-                          <RadioGroup
-                            onValueChange={field.onChange}
-                            value={field.value}
-                            className="flex flex-col space-y-2"
-                            data-testid="radio-electricity-billing"
-                          >
-                            <div className="flex items-center space-x-2">
-                              <RadioGroupItem value="meter_reading" id="meter_reading" />
+                <FormField
+                  control={form.control}
+                  name="electricityBillingType"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="text-xs">Choose electricity billing method</FormLabel>
+                      <FormControl>
+                        <RadioGroup
+                          onValueChange={field.onChange}
+                          value={field.value}
+                          className="grid grid-cols-2 gap-3"
+                          data-testid="radio-electricity-billing"
+                        >
+                          <div className="flex items-center space-x-2 p-2 border rounded">
+                            <RadioGroupItem value="meter_reading" id="meter_reading" />
+                            <div>
                               <label htmlFor="meter_reading" className="text-sm font-medium cursor-pointer">
                                 Use meter reading rate
                               </label>
+                              <p className="text-xs text-gray-600">Standard billing based on actual consumption</p>
                             </div>
-                            <p className="text-xs text-gray-600 ml-6">Standard billing based on actual consumption from meter readings</p>
-                            
-                            <div className="flex items-center space-x-2">
-                              <RadioGroupItem value="room_rate" id="room_rate" />
+                          </div>
+                          
+                          <div className="flex items-center space-x-2 p-2 border rounded">
+                            <RadioGroupItem value="room_rate" id="room_rate" />
+                            <div>
                               <label htmlFor="room_rate" className="text-sm font-medium cursor-pointer">
                                 Use room-specific rate
                               </label>
+                              <p className="text-xs text-gray-600">Override meter reading with custom rate</p>
                             </div>
-                            <p className="text-xs text-gray-600 ml-6">Override meter reading rate with custom room rate</p>
-                            
-                            <div className="flex items-center space-x-2">
-                              <RadioGroupItem value="included_in_rent" id="included_in_rent" />
+                          </div>
+                          
+                          <div className="flex items-center space-x-2 p-2 border rounded">
+                            <RadioGroupItem value="included_in_rent" id="included_in_rent" />
+                            <div>
                               <label htmlFor="included_in_rent" className="text-sm font-medium cursor-pointer">
                                 EB included in rent
                               </label>
+                              <p className="text-xs text-gray-600">No separate electricity billing</p>
                             </div>
-                            <p className="text-xs text-gray-600 ml-6">No separate electricity billing - included in monthly rent</p>
-                            
-                            <div className="flex items-center space-x-2">
-                              <RadioGroupItem value="bimonthly_fixed" id="bimonthly_fixed" />
+                          </div>
+                          
+                          <div className="flex items-center space-x-2 p-2 border rounded">
+                            <RadioGroupItem value="bimonthly_fixed" id="bimonthly_fixed" />
+                            <div>
                               <label htmlFor="bimonthly_fixed" className="text-sm font-medium cursor-pointer">
-                                Bimonthly charges (from meter readings)
+                                Bimonthly charges
                               </label>
+                              <p className="text-xs text-gray-600">From meter readings, shared among occupants</p>
                             </div>
-                            <p className="text-xs text-gray-600 ml-6">Calculated from meter readings and apportioned among room occupants</p>
-                          </RadioGroup>
+                          </div>
+                        </RadioGroup>
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                {/* Room Rate Input */}
+                {form.watch('electricityBillingType') === 'room_rate' && (
+                  <FormField
+                    control={form.control}
+                    name="electricityRatePerUnit"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-xs">Electricity Rate per Unit (₹/kWh)</FormLabel>
+                        <FormControl>
+                          <Input
+                            {...field}
+                            type="number"
+                            min="0"
+                            step="0.5"
+                            onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
+                            data-testid="input-electricity-rate"
+                            placeholder="e.g., 8.5"
+                            className="h-9 max-w-xs"
+                          />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
                     )}
                   />
-
-                  {/* Room Rate Input */}
-                  {form.watch('electricityBillingType') === 'room_rate' && (
-                    <FormField
-                      control={form.control}
-                      name="electricityRatePerUnit"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Electricity Rate per Unit (₹/kWh)</FormLabel>
-                          <FormControl>
-                            <Input
-                              {...field}
-                              type="number"
-                              min="0"
-                              step="0.5"
-                              onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
-                              data-testid="input-electricity-rate"
-                              placeholder="e.g., 8.5"
-                            />
-                          </FormControl>
-                          <p className="text-xs text-gray-600">
-                            Custom rate to override meter reading rate for this room's billing
-                          </p>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                  )}
-
-                  {/* Bimonthly billing note */}
-                  {form.watch('electricityBillingType') === 'bimonthly_fixed' && (
-                    <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
-                      <div className="flex items-start gap-3">
-                        <Info className="h-5 w-5 text-blue-600 mt-0.5 flex-shrink-0" />
-                        <div>
-                          <h4 className="text-sm font-medium text-blue-900 mb-1">Bimonthly Billing Information</h4>
-                          <p className="text-sm text-blue-700">
-                            Electricity charges will be calculated from meter readings and distributed among room occupants during billing periods.
-                          </p>
-                        </div>
-                      </div>
-                    </div>
-                  )}
-                </div>
+                )}
               </div>
 
-              <div className="flex justify-end space-x-2 pt-4 border-t">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => setIsDialogOpen(false)}
-                    data-testid="button-cancel-room"
-                  >
-                    Cancel
-                  </Button>
-                  <Button
-                    type="submit"
-                    disabled={createMutation.isPending}
-                    data-testid="button-submit-room"
-                  >
-                    {createMutation.isPending ? 'Creating...' : 'Create Room'}
-                  </Button>
-                </div>
+              <div className="flex justify-end space-x-2 pt-3 border-t">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setIsDialogOpen(false)}
+                  data-testid="button-cancel-room"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  disabled={createMutation.isPending}
+                  data-testid="button-submit-room"
+                >
+                  {createMutation.isPending ? 'Creating...' : 'Create Room'}
+                </Button>
+              </div>
             </form>
           </Form>
         </DialogContent>
