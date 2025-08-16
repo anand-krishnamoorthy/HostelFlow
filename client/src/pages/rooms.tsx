@@ -34,7 +34,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { Plus, Bed, Users, DollarSign, Home, Zap, Edit, ToggleLeft, ToggleRight, X, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Plus, Bed, Users, DollarSign, Home, Zap, Edit, ToggleLeft, ToggleRight, X, ChevronLeft, ChevronRight, Info } from 'lucide-react';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Switch } from '@/components/ui/switch';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
@@ -57,7 +57,7 @@ const formSchema = z.object({
   amenities: z.array(z.string()).default([]),
   electricityBillingType: z.enum(['meter_reading', 'room_rate', 'included_in_rent', 'bimonthly_fixed']).default('meter_reading'),
   electricityRatePerUnit: z.number().min(0, "Rate must be positive").default(0),
-  bimonthlyCharges: z.number().min(0, "Charges must be positive").default(0),
+
   // Keep legacy fields for backward compatibility
   electricityIncluded: z.boolean().default(false),
   ebIncludedInRent: z.boolean().default(false),
@@ -74,7 +74,7 @@ const bulkFormSchema = z.object({
     securityDeposit: z.number().min(0, "Security deposit must be non-negative"),
     electricityBillingType: z.enum(['meter_reading', 'room_rate', 'included_in_rent', 'bimonthly_fixed']).default('meter_reading'),
     electricityRatePerUnit: z.number().min(0, "Electricity rate must be non-negative").default(0),
-    bimonthlyCharges: z.number().min(0, "Charges must be non-negative").default(0),
+
     electricityIncluded: z.boolean().default(false),
     ebIncludedInRent: z.boolean().default(false),
   })).min(1, "At least one room configuration is required"),
@@ -140,7 +140,6 @@ export default function RoomsPage() {
       amenities: [],
       electricityBillingType: 'meter_reading' as const,
       electricityRatePerUnit: 0,
-      bimonthlyCharges: 0,
       electricityIncluded: false,
       ebIncludedInRent: false,
     },
@@ -160,7 +159,6 @@ export default function RoomsPage() {
       amenities: [],
       electricityBillingType: 'meter_reading' as const,
       electricityRatePerUnit: 0,
-      bimonthlyCharges: 0,
       electricityIncluded: false,
       ebIncludedInRent: false,
     },
@@ -180,7 +178,6 @@ export default function RoomsPage() {
           securityDeposit: 0,
           electricityBillingType: 'meter_reading' as const,
           electricityRatePerUnit: 0,
-          bimonthlyCharges: 0,
           electricityIncluded: false,
           ebIncludedInRent: false,
         }
@@ -194,9 +191,9 @@ export default function RoomsPage() {
       const roomData: InsertRoom = {
         ...data,
         monthlyRent: data.monthlyRent.toString(),
+        dayRent: data.dayRent?.toString() || '0',
         securityDeposit: data.securityDeposit.toString(),
         electricityRatePerUnit: data.electricityRatePerUnit.toString(),
-        bimonthlyCharges: data.bimonthlyCharges.toString(),
         occupiedBeds: 0,
         isActive: true,
       };
@@ -246,9 +243,9 @@ export default function RoomsPage() {
       const roomData: Partial<InsertRoom> = {
         ...data,
         monthlyRent: data.monthlyRent.toString(),
+        dayRent: data.dayRent?.toString() || '0',
         securityDeposit: data.securityDeposit.toString(),
         electricityRatePerUnit: data.electricityRatePerUnit.toString(),
-        bimonthlyCharges: data.bimonthlyCharges.toString(),
       };
       await apiRequest('PATCH', `/api/rooms/${editingRoomId}`, roomData);
     },
@@ -292,7 +289,6 @@ export default function RoomsPage() {
             securityDeposit: 0,
             electricityBillingType: 'meter_reading' as const,
             electricityRatePerUnit: 0,
-            bimonthlyCharges: 0,
             electricityIncluded: false,
             ebIncludedInRent: false,
           }
@@ -328,7 +324,7 @@ export default function RoomsPage() {
         amenities: (editingRoom as any).amenities || [],
         electricityBillingType: (editingRoom as any).electricityBillingType || 'meter_reading',
         electricityRatePerUnit: parseFloat((editingRoom as any).electricityRatePerUnit) || 0,
-        bimonthlyCharges: parseFloat((editingRoom as any).bimonthlyCharges) || 0,
+
         electricityIncluded: (editingRoom as any).electricityIncluded || false,
         ebIncludedInRent: (editingRoom as any).ebIncludedInRent || false,
       });
@@ -835,10 +831,10 @@ export default function RoomsPage() {
                             <div className="flex items-center space-x-2">
                               <RadioGroupItem value="bimonthly_fixed" id="bimonthly_fixed" />
                               <label htmlFor="bimonthly_fixed" className="text-sm font-medium cursor-pointer">
-                                Fixed bimonthly charges
+                                Bimonthly charges (from meter readings)
                               </label>
                             </div>
-                            <p className="text-xs text-gray-600 ml-6">Calculate EB based on fixed bimonthly amount</p>
+                            <p className="text-xs text-gray-600 ml-6">Calculated from meter readings and apportioned among room occupants</p>
                           </RadioGroup>
                         </FormControl>
                         <FormMessage />
@@ -874,32 +870,19 @@ export default function RoomsPage() {
                     />
                   )}
 
-                  {/* Bimonthly Charges Input */}
+                  {/* Bimonthly billing note */}
                   {form.watch('electricityBillingType') === 'bimonthly_fixed' && (
-                    <FormField
-                      control={form.control}
-                      name="bimonthlyCharges"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Fixed Bimonthly EB Charges (₹)</FormLabel>
-                          <FormControl>
-                            <Input
-                              {...field}
-                              type="number"
-                              min="0"
-                              step="0.01"
-                              onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
-                              data-testid="input-bimonthly-charges"
-                              placeholder="e.g., 1200"
-                            />
-                          </FormControl>
-                          <p className="text-xs text-gray-600">
-                            Fixed amount charged every two months for electricity
+                    <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                      <div className="flex items-start gap-3">
+                        <Info className="h-5 w-5 text-blue-600 mt-0.5 flex-shrink-0" />
+                        <div>
+                          <h4 className="text-sm font-medium text-blue-900 mb-1">Bimonthly Billing Information</h4>
+                          <p className="text-sm text-blue-700">
+                            Electricity charges will be calculated from meter readings and distributed among room occupants during billing periods.
                           </p>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
+                        </div>
+                      </div>
+                    </div>
                   )}
                 </div>
               </div>
@@ -1061,7 +1044,6 @@ export default function RoomsPage() {
                           securityDeposit: 0,
                           electricityBillingType: 'meter_reading' as const,
                           electricityRatePerUnit: 0,
-                          bimonthlyCharges: 0,
                           electricityIncluded: false,
                           ebIncludedInRent: false,
                         }
@@ -1248,10 +1230,10 @@ export default function RoomsPage() {
                                 <div className="flex items-center space-x-2">
                                   <RadioGroupItem value="bimonthly_fixed" id={`bulk_bimonthly_fixed_${index}`} />
                                   <label htmlFor={`bulk_bimonthly_fixed_${index}`} className="text-sm font-medium cursor-pointer">
-                                    Fixed bimonthly charges
+                                    Bimonthly charges (from meter readings)
                                   </label>
                                 </div>
-                                <p className="text-xs text-gray-600 ml-6">Calculate EB based on fixed bimonthly amount</p>
+                                <p className="text-xs text-gray-600 ml-6">Calculated from meter readings and apportioned among room occupants</p>
                               </RadioGroup>
                             </FormControl>
                             <FormMessage />
@@ -1287,32 +1269,19 @@ export default function RoomsPage() {
                         />
                       )}
 
-                      {/* Bimonthly Charges Input */}
+                      {/* Bimonthly billing note */}
                       {bulkForm.watch(`roomConfigurations.${index}.electricityBillingType`) === 'bimonthly_fixed' && (
-                        <FormField
-                          control={bulkForm.control}
-                          name={`roomConfigurations.${index}.bimonthlyCharges`}
-                          render={({ field }) => (
-                            <FormItem>
-                              <FormLabel>Fixed Bimonthly EB Charges (₹)</FormLabel>
-                              <FormControl>
-                                <Input
-                                  {...field}
-                                  type="number"
-                                  min="0"
-                                  step="0.01"
-                                  onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
-                                  data-testid={`input-bulk-bimonthly-charges-${index}`}
-                                  placeholder="e.g., 1200"
-                                />
-                              </FormControl>
-                              <p className="text-xs text-gray-600">
-                                Fixed amount charged every two months for electricity
+                        <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
+                          <div className="flex items-start gap-2">
+                            <Info className="h-4 w-4 text-blue-600 mt-0.5 flex-shrink-0" />
+                            <div>
+                              <h5 className="text-xs font-medium text-blue-900 mb-1">Bimonthly Billing</h5>
+                              <p className="text-xs text-blue-700">
+                                Charges calculated from meter readings and distributed among occupants.
                               </p>
-                              <FormMessage />
-                            </FormItem>
-                          )}
-                        />
+                            </div>
+                          </div>
+                        </div>
                       )}
                     </div>
                   </div>
@@ -1802,10 +1771,10 @@ export default function RoomsPage() {
                           <div className="flex items-center space-x-2">
                             <RadioGroupItem value="bimonthly_fixed" id="edit_bimonthly_fixed" />
                             <label htmlFor="edit_bimonthly_fixed" className="text-sm font-medium cursor-pointer">
-                              Fixed bimonthly charges
+                              Bimonthly charges (from meter readings)
                             </label>
                           </div>
-                          <p className="text-xs text-gray-600 ml-6">Calculate EB based on fixed bimonthly amount</p>
+                          <p className="text-xs text-gray-600 ml-6">Calculated from meter readings and apportioned among room occupants</p>
                         </RadioGroup>
                       </FormControl>
                       <FormMessage />
@@ -1841,32 +1810,19 @@ export default function RoomsPage() {
                   />
                 )}
 
-                {/* Bimonthly Charges Input */}
+                {/* Bimonthly billing note */}
                 {editForm.watch('electricityBillingType') === 'bimonthly_fixed' && (
-                  <FormField
-                    control={editForm.control}
-                    name="bimonthlyCharges"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Fixed Bimonthly EB Charges (₹)</FormLabel>
-                        <FormControl>
-                          <Input
-                            {...field}
-                            type="number"
-                            min="0"
-                            step="0.01"
-                            onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
-                            data-testid="input-edit-bimonthly-charges"
-                            placeholder="e.g., 1200"
-                          />
-                        </FormControl>
-                        <p className="text-xs text-gray-600">
-                          Fixed amount charged every two months for electricity
+                  <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                    <div className="flex items-start gap-3">
+                      <Info className="h-5 w-5 text-blue-600 mt-0.5 flex-shrink-0" />
+                      <div>
+                        <h4 className="text-sm font-medium text-blue-900 mb-1">Bimonthly Billing Information</h4>
+                        <p className="text-sm text-blue-700">
+                          Electricity charges will be calculated from meter readings and distributed among room occupants during billing periods.
                         </p>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
+                      </div>
+                    </div>
+                  </div>
                 )}
               </div>
 
