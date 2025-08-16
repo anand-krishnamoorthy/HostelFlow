@@ -52,6 +52,8 @@ export function CheckInModal({ open, onOpenChange }: CheckInModalProps) {
       guestName: "",
       guestPhone: "",
       guestEmail: "",
+      guestDOB: "",
+      guestProfession: "",
       guestAddress: "",
       permanentAddress: "",
       emergencyContactName: "",
@@ -145,6 +147,8 @@ export function CheckInModal({ open, onOpenChange }: CheckInModalProps) {
         form.setValue("guestName", selectedLead.name || "");
         form.setValue("guestPhone", selectedLead.phone || "");
         form.setValue("guestEmail", selectedLead.email || "");
+        form.setValue("guestDOB", selectedLead.dob || "");
+        form.setValue("guestProfession", selectedLead.profession || "");
         
         // Set property if lead has one
         if (selectedLead.propertyId && selectedLead.propertyId !== "none") {
@@ -267,7 +271,7 @@ export function CheckInModal({ open, onOpenChange }: CheckInModalProps) {
             {/* Basic Guest Information */}
             <div className="space-y-4">
               <h3 className="text-lg font-medium">Guest Information</h3>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <FormField
                   control={form.control}
                   name="guestName"
@@ -303,6 +307,48 @@ export function CheckInModal({ open, onOpenChange }: CheckInModalProps) {
                       <FormControl>
                         <Input type="email" placeholder="guest@example.com" {...field} value={field.value || ''} data-testid="input-guest-email" />
                       </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="guestDOB"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Date of Birth (Optional)</FormLabel>
+                      <FormControl>
+                        <Input type="date" {...field} value={field.value || ''} data-testid="input-guest-dob" />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="guestProfession"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Profession (Optional)</FormLabel>
+                      <Select onValueChange={field.onChange} value={field.value || ""}>
+                        <FormControl>
+                          <SelectTrigger data-testid="select-profession">
+                            <SelectValue placeholder="Select profession" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          <SelectItem value="IT Professional">IT Professional</SelectItem>
+                          <SelectItem value="Student">Student</SelectItem>
+                          <SelectItem value="Doctor">Doctor</SelectItem>
+                          <SelectItem value="Engineer">Engineer</SelectItem>
+                          <SelectItem value="Teacher">Teacher</SelectItem>
+                          <SelectItem value="Business Professional">Business Professional</SelectItem>
+                          <SelectItem value="Healthcare Worker">Healthcare Worker</SelectItem>
+                          <SelectItem value="Government Employee">Government Employee</SelectItem>
+                          <SelectItem value="Self Employed">Self Employed</SelectItem>
+                          <SelectItem value="Other">Other</SelectItem>
+                        </SelectContent>
+                      </Select>
                       <FormMessage />
                     </FormItem>
                   )}
@@ -435,9 +481,9 @@ export function CheckInModal({ open, onOpenChange }: CheckInModalProps) {
               </div>
             </div>
 
-            {/* Emergency Contact */}
+            {/* Contact Information */}
             <div className="space-y-4">
-              <h3 className="text-lg font-medium">Emergency Contact</h3>
+              <h3 className="text-lg font-medium">Contact Information</h3>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <FormField
                   control={form.control}
@@ -465,13 +511,6 @@ export function CheckInModal({ open, onOpenChange }: CheckInModalProps) {
                     </FormItem>
                   )}
                 />
-              </div>
-            </div>
-
-            {/* Alternate Contact & Vehicle Details */}
-            <div className="space-y-4">
-              <h3 className="text-lg font-medium">Additional Information</h3>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <FormField
                   control={form.control}
                   name="alternateContactName"
@@ -498,6 +537,13 @@ export function CheckInModal({ open, onOpenChange }: CheckInModalProps) {
                     </FormItem>
                   )}
                 />
+              </div>
+            </div>
+
+            {/* Vehicle & ID Information */}
+            <div className="space-y-4">
+              <h3 className="text-lg font-medium">Vehicle & Identity Verification</h3>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <FormField
                   control={form.control}
                   name="vehicleType"
@@ -539,13 +585,6 @@ export function CheckInModal({ open, onOpenChange }: CheckInModalProps) {
                     </FormItem>
                   )}
                 />
-              </div>
-            </div>
-
-            {/* ID Proof Information */}
-            <div className="space-y-4">
-              <h3 className="text-lg font-medium">Identity Verification</h3>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <FormField
                   control={form.control}
                   name="idProofType"
@@ -584,6 +623,8 @@ export function CheckInModal({ open, onOpenChange }: CheckInModalProps) {
                 />
               </div>
             </div>
+
+
 
             <div className="border-t border-slate-200 pt-6">
               <h3 className="text-lg font-semibold text-slate-900 mb-4">Payment Details</h3>

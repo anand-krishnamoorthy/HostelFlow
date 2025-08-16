@@ -112,6 +112,8 @@ export const bookings = pgTable("bookings", {
   guestName: varchar("guest_name", { length: 255 }).notNull(),
   guestPhone: varchar("guest_phone", { length: 20 }).notNull(),
   guestEmail: varchar("guest_email", { length: 255 }),
+  guestDOB: date("guest_dob"),
+  guestProfession: varchar("guest_profession", { length: 100 }),
   guestAddress: text("guest_address"),
   permanentAddress: text("permanent_address"),
   emergencyContactName: varchar("emergency_contact_name", { length: 255 }),
