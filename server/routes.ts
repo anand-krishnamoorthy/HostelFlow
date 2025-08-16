@@ -664,21 +664,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       const data = insertBookingSchema.parse(bodyData);
       
-      // Calculate prorated rent for monthly bookings
-      if (!data.isDayRentBooking && data.checkInDate) {
-        const checkInDate = new Date(data.checkInDate);
-        const year = checkInDate.getFullYear();
-        const month = checkInDate.getMonth();
-        const checkInDay = checkInDate.getDate();
-        const lastDayOfMonth = new Date(year, month + 1, 0).getDate();
-        const remainingDays = lastDayOfMonth - checkInDay + 1;
-        
-        // Calculate prorated monthly rent
-        const originalMonthlyRent = parseFloat(data.monthlyRent);
-        const proratedRent = (originalMonthlyRent * remainingDays) / lastDayOfMonth;
-        data.monthlyRent = Math.round(proratedRent * 100) / 100; // Round to 2 decimal places
-      }
-      
       // CRITICAL: Comprehensive double-booking prevention
       if (!data.bedId) {
         return res.status(400).json({ message: "Bed ID is required for booking" });
