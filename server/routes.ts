@@ -656,7 +656,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post('/api/bookings', isAuthenticated, async (req, res) => {
     try {
-      const data = insertBookingSchema.parse(req.body);
+      // Handle empty checkout date for non-day rent bookings
+      const bodyData = { ...req.body };
+      if (bodyData.checkOutDate === "") {
+        bodyData.checkOutDate = null;
+      }
+      
+      const data = insertBookingSchema.parse(bodyData);
       
       // CRITICAL: Comprehensive double-booking prevention
       if (!data.bedId) {
