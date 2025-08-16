@@ -861,7 +861,11 @@ export function CheckInModal({ open, onOpenChange }: CheckInModalProps) {
                         <span className="text-xs">₹{dayRent} × {numberOfDays} (No security deposit)</span>
                       </>
                     ) : (
-                      'Total (Monthly + Deposit)'
+                      <>
+                        Total ({proratedDetails.description} + Deposit)
+                        <br />
+                        <span className="text-xs">{proratedDetails.calculation} + ₹{effectiveSecurityDeposit}</span>
+                      </>
                     )}
                   </p>
                   <p className="text-2xl font-bold text-primary">
