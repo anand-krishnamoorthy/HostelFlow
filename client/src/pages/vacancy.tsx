@@ -145,7 +145,7 @@ export default function VacancyPage() {
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold" data-testid="text-total-capacity">
-                {vacantRooms.reduce((sum, room) => sum + room.availableBeds, 0)}
+                {vacantRooms.reduce((sum, room) => sum + Number(room.availableBeds), 0)}
               </div>
               <p className="text-xs text-muted-foreground">
                 Available bed capacity
