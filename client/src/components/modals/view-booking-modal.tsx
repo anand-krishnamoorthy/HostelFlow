@@ -17,7 +17,7 @@ import {
   AlertCircle
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { format } from "date-fns";
+import { format, getDaysInMonth, differenceInDays } from "date-fns";
 
 interface ViewBookingModalProps {
   open: boolean;
@@ -29,6 +29,37 @@ export function ViewBookingModal({ open, onOpenChange, booking }: ViewBookingMod
   const { toast } = useToast();
 
   if (!booking) return null;
+
+  // Calculate prorated amounts
+  const calculateProratedAmount = () => {
+    const checkInDate = new Date(booking.checkInDate);
+    const currentDate = new Date();
+    const endOfMonth = new Date(checkInDate.getFullYear(), checkInDate.getMonth() + 1, 0);
+    
+    // For current month calculation
+    const daysInMonth = getDaysInMonth(checkInDate);
+    const daysFromCheckIn = daysInMonth - checkInDate.getDate() + 1;
+    
+    const monthlyRent = parseFloat(booking.monthlyRent);
+    const proratedRent = (monthlyRent / daysInMonth) * daysFromCheckIn;
+    
+    return {
+      monthlyRent,
+      daysInMonth,
+      daysFromCheckIn,
+      proratedRent,
+      checkInDate,
+      endOfMonth
+    };
+  };
+
+  const proratedData = calculateProratedAmount();
+  
+  // Calculate total amount due at check-in
+  const totalAtCheckIn = proratedData.proratedRent + parseFloat(booking.securityDeposit) + parseFloat(booking.advanceAmount || 0);
+  
+  // Calculate amount paid (security deposit + advance)
+  const totalPaid = parseFloat(booking.securityDeposit) + parseFloat(booking.advanceAmount || 0);
 
   const copyToClipboard = (text: string, label: string) => {
     navigator.clipboard.writeText(text);
@@ -235,6 +266,68 @@ export function ViewBookingModal({ open, onOpenChange, booking }: ViewBookingMod
                     </div>
                   </div>
                 )}
+              </div>
+
+              <Separator />
+
+              {/* Prorated Calculation Section */}
+              <div className="space-y-2 bg-blue-50 dark:bg-blue-950 p-3 rounded-lg">
+                <div className="flex items-center gap-2">
+                  <div className="w-2 h-2 bg-blue-500 rounded-full"></div>
+                  <p className="text-xs font-medium text-blue-700 dark:text-blue-300">
+                    Prorated Rent Calculation
+                  </p>
+                </div>
+                <div className="text-xs text-blue-600 dark:text-blue-400 space-y-1">
+                  <p>
+                    {proratedData.daysFromCheckIn} days from {format(proratedData.checkInDate, 'dd/MM')} to {format(proratedData.endOfMonth, 'dd/MM')}
+                  </p>
+                  <p className="font-medium">
+                    ₹{proratedData.proratedRent.toLocaleString('en-IN', { maximumFractionDigits: 0 })} 
+                    <span className="text-gray-500"> (₹{proratedData.monthlyRent.toLocaleString()} ÷ {proratedData.daysInMonth} × {proratedData.daysFromCheckIn})</span>
+                  </p>
+                </div>
+              </div>
+
+              {/* Total Amount Summary */}
+              <div className="space-y-2 bg-green-50 dark:bg-green-950 p-3 rounded-lg">
+                <div className="flex items-center gap-2">
+                  <div className="w-2 h-2 bg-green-500 rounded-full"></div>
+                  <p className="text-xs font-medium text-green-700 dark:text-green-300">
+                    Total Amount Summary
+                  </p>
+                </div>
+                <div className="space-y-2 text-xs">
+                  <div className="flex justify-between">
+                    <span className="text-green-600 dark:text-green-400">Prorated Rent:</span>
+                    <span className="font-medium">₹{proratedData.proratedRent.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-green-600 dark:text-green-400">Security Deposit:</span>
+                    <span className="font-medium">₹{parseFloat(booking.securityDeposit).toLocaleString()}</span>
+                  </div>
+                  {booking.advanceAmount && parseFloat(booking.advanceAmount) > 0 && (
+                    <div className="flex justify-between">
+                      <span className="text-green-600 dark:text-green-400">Advance Amount:</span>
+                      <span className="font-medium">₹{parseFloat(booking.advanceAmount).toLocaleString()}</span>
+                    </div>
+                  )}
+                  <Separator className="my-1" />
+                  <div className="flex justify-between text-sm font-bold">
+                    <span className="text-green-700 dark:text-green-300">Total Due at Check-in:</span>
+                    <span className="text-green-700 dark:text-green-300">₹{totalAtCheckIn.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</span>
+                  </div>
+                  <div className="flex justify-between text-sm">
+                    <span className="text-blue-600 dark:text-blue-400">Amount Paid:</span>
+                    <span className="font-medium text-blue-600 dark:text-blue-400">₹{totalPaid.toLocaleString()}</span>
+                  </div>
+                  {totalAtCheckIn - totalPaid > 0 && (
+                    <div className="flex justify-between text-sm">
+                      <span className="text-red-600 dark:text-red-400">Balance Due:</span>
+                      <span className="font-medium text-red-600 dark:text-red-400">₹{(totalAtCheckIn - totalPaid).toLocaleString('en-IN', { maximumFractionDigits: 0 })}</span>
+                    </div>
+                  )}
+                </div>
               </div>
 
               <Separator />
