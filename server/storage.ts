@@ -277,9 +277,11 @@ export class DatabaseStorage implements IStorage {
       .groupBy(beds.roomId)
       .as('occupancy');
 
-    let whereConditions = eq(rooms.isActive, true);
+    let whereConditions;
     if (propertyId) {
       whereConditions = and(eq(rooms.isActive, true), eq(rooms.propertyId, propertyId));
+    } else {
+      whereConditions = eq(rooms.isActive, true);
     }
 
     const roomsWithOccupancy = await db
@@ -703,23 +705,24 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getInvoicesByPropertyWithSearch(propertyId: string, searchTerm?: string): Promise<Invoice[]> {
-    let query = db.select().from(invoices)
-      .where(eq(invoices.propertyId, propertyId));
-
     if (searchTerm) {
-      query = query.where(
-        and(
-          eq(invoices.propertyId, propertyId),
-          or(
-            ilike(invoices.customerName, `%${searchTerm}%`),
-            ilike(invoices.customerPhone, `%${searchTerm}%`),
-            ilike(invoices.invoiceNumber, `%${searchTerm}%`)
+      return db.select().from(invoices)
+        .where(
+          and(
+            eq(invoices.propertyId, propertyId),
+            or(
+              ilike(invoices.customerName, `%${searchTerm}%`),
+              ilike(invoices.customerPhone, `%${searchTerm}%`),
+              ilike(invoices.invoiceNumber, `%${searchTerm}%`)
+            )
           )
         )
-      );
+        .orderBy(desc(invoices.createdAt));
     }
 
-    return query.orderBy(desc(invoices.createdAt));
+    return db.select().from(invoices)
+      .where(eq(invoices.propertyId, propertyId))
+      .orderBy(desc(invoices.createdAt));
   }
 
   async getInvoiceById(id: string): Promise<Invoice | undefined> {

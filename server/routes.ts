@@ -1667,7 +1667,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const transferData = {
         ...req.body,
-        transferredBy: req.user.claims.sub
+        transferredBy: (req.user as any)?.claims?.sub || (req.user as any)?.id
       };
       
       const bedTransfer = await storage.processGuestBedTransfer(transferData);
