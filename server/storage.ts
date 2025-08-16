@@ -88,7 +88,7 @@ export interface IStorage {
   getBooking(id: string): Promise<Booking | undefined>;
   createBooking(booking: InsertBooking): Promise<Booking>;
   updateBooking(id: string, booking: Partial<InsertBooking>): Promise<Booking>;
-  getActiveBookings(): Promise<Booking[]>;
+  getActiveBookings(): Promise<any[]>;
   
   // Payment operations
   getPayments(bookingId?: string): Promise<Payment[]>;
@@ -420,8 +420,30 @@ export class DatabaseStorage implements IStorage {
     return updatedBooking;
   }
 
-  async getActiveBookings(): Promise<Booking[]> {
-    return await db.select().from(bookings).where(eq(bookings.status, 'active'));
+  async getActiveBookings(): Promise<any[]> {
+    return await db.select({
+      id: bookings.id,
+      propertyId: bookings.propertyId,
+      roomId: bookings.roomId,
+      bedId: bookings.bedId,
+      guestName: bookings.guestName,
+      guestPhone: bookings.guestPhone,
+      guestEmail: bookings.guestEmail,
+      checkInDate: bookings.checkInDate,
+      checkOutDate: bookings.checkOutDate,
+      monthlyRent: bookings.monthlyRent,
+      securityDeposit: bookings.securityDeposit,
+      status: bookings.status,
+      dayRent: bookings.dayRent,
+      createdAt: bookings.createdAt,
+      updatedAt: bookings.updatedAt,
+      propertyName: properties.name,
+      roomNumber: rooms.roomNumber,
+    })
+    .from(bookings)
+    .leftJoin(properties, eq(bookings.propertyId, properties.id))
+    .leftJoin(rooms, eq(bookings.roomId, rooms.id))
+    .where(eq(bookings.status, 'active'));
   }
   
   // Payment operations
