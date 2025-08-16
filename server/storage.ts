@@ -44,7 +44,7 @@ import {
   type InsertMessageTemplate,
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, desc, and, or, sql, count, ilike } from "drizzle-orm";
+import { eq, desc, and, or, sql, count, ilike, isNull } from "drizzle-orm";
 
 // Interface for storage operations
 export interface IStorage {
@@ -1099,12 +1099,24 @@ export class DatabaseStorage implements IStorage {
       switch (roomDetails.electricityBillingType) {
         case 'bimonthly_fixed':
           // Check for bimonthly charges in meter readings
-          const bimonthlyReadings = await db.select().from(meterReadings)
+          // First, try to find specific room meter readings
+          let bimonthlyReadings = await db.select().from(meterReadings)
             .where(and(
               eq(meterReadings.roomId, booking.roomId),
               eq(meterReadings.readingPeriod, month),
               eq(meterReadings.isProcessed, false)
             ));
+          
+          // If no specific room readings, look for "All Rooms" readings for this property
+          if (bimonthlyReadings.length === 0) {
+            bimonthlyReadings = await db.select().from(meterReadings)
+              .where(and(
+                eq(meterReadings.propertyId, booking.propertyId),
+                isNull(meterReadings.roomId), // "All Rooms" entries have null roomId
+                eq(meterReadings.readingPeriod, month),
+                eq(meterReadings.isProcessed, false)
+              ));
+          }
           
           for (const reading of bimonthlyReadings) {
             const bimonthlyCharge = parseFloat(reading.bimonthlyCharges?.toString() || '0');
@@ -1129,12 +1141,24 @@ export class DatabaseStorage implements IStorage {
           
         case 'meter_reading':
           // Check for meter-based electricity charges (units consumed)
-          const meterReadingResults = await db.select().from(meterReadings)
+          // First, try to find specific room meter readings
+          let meterReadingResults = await db.select().from(meterReadings)
             .where(and(
               eq(meterReadings.roomId, booking.roomId),
               eq(meterReadings.readingPeriod, month),
               eq(meterReadings.isProcessed, false)
             ));
+          
+          // If no specific room readings, look for "All Rooms" readings for this property
+          if (meterReadingResults.length === 0) {
+            meterReadingResults = await db.select().from(meterReadings)
+              .where(and(
+                eq(meterReadings.propertyId, booking.propertyId),
+                isNull(meterReadings.roomId), // "All Rooms" entries have null roomId
+                eq(meterReadings.readingPeriod, month),
+                eq(meterReadings.isProcessed, false)
+              ));
+          }
 
           for (const reading of meterReadingResults) {
             let effectiveRate = parseFloat(reading.ratePerUnit.toString());
