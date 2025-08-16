@@ -15,6 +15,7 @@ import { CheckInModal } from "@/components/modals/check-in-modal";
 import { GuestImportModal } from "@/components/modals/guest-import-modal";
 import { CheckoutModal } from "@/components/modals/checkout-modal";
 import { NoticeModal } from "@/components/modals/notice-modal";
+import { ViewBookingModal } from "@/components/modals/view-booking-modal";
 import { isUnauthorizedError } from "@/lib/authUtils";
 
 export default function Bookings() {
@@ -24,6 +25,7 @@ export default function Bookings() {
   const [showImportModal, setShowImportModal] = useState(false);
   const [showCheckoutModal, setShowCheckoutModal] = useState(false);
   const [showNoticeModal, setShowNoticeModal] = useState(false);
+  const [showViewModal, setShowViewModal] = useState(false);
   const [selectedBooking, setSelectedBooking] = useState<any>(null);
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -414,6 +416,10 @@ export default function Bookings() {
                               <Button 
                                 variant="outline" 
                                 size="sm" 
+                                onClick={() => {
+                                  setSelectedBooking(booking);
+                                  setShowViewModal(true);
+                                }}
                                 data-testid={`button-view-booking-${booking.id}`}
                               >
                                 View
@@ -442,6 +448,11 @@ export default function Bookings() {
       <CheckoutModal 
         open={showCheckoutModal} 
         onOpenChange={setShowCheckoutModal} 
+        booking={selectedBooking}
+      />
+      <ViewBookingModal 
+        open={showViewModal} 
+        onOpenChange={setShowViewModal} 
         booking={selectedBooking}
       />
     </div>
