@@ -266,29 +266,34 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getVacantRooms(propertyId?: string): Promise<any[]> {
-    let whereConditions = and(
-      eq(rooms.isActive, true),
-      sql`${rooms.occupiedBeds} < ${rooms.totalBeds}`
-    );
+    // Get all rooms with actual bed occupancy data
+    const occupancySubquery = db
+      .select({
+        roomId: beds.roomId,
+        occupiedBedsCount: sql<number>`count(case when ${beds.isOccupied} = true then 1 end)`.as('occupied_beds_count')
+      })
+      .from(beds)
+      .where(eq(beds.isActive, true))
+      .groupBy(beds.roomId)
+      .as('occupancy');
 
+    let whereConditions = eq(rooms.isActive, true);
     if (propertyId) {
-      whereConditions = and(
-        eq(rooms.isActive, true),
-        eq(rooms.propertyId, propertyId),
-        sql`${rooms.occupiedBeds} < ${rooms.totalBeds}`
-      );
+      whereConditions = and(eq(rooms.isActive, true), eq(rooms.propertyId, propertyId));
     }
 
-    return await db
+    const roomsWithOccupancy = await db
       .select({
         id: rooms.id,
         propertyId: rooms.propertyId,
         roomNumber: rooms.roomNumber,
         roomType: rooms.roomType,
+        floor: rooms.floor,
         totalBeds: rooms.totalBeds,
-        occupiedBeds: rooms.occupiedBeds,
-        availableBeds: sql<number>`${rooms.totalBeds} - ${rooms.occupiedBeds}`,
+        occupiedBeds: sql<number>`coalesce(${occupancySubquery.occupiedBedsCount}, 0)`.as('occupied_beds'),
+        availableBeds: sql<number>`${rooms.totalBeds} - coalesce(${occupancySubquery.occupiedBedsCount}, 0)`.as('available_beds'),
         monthlyRent: rooms.monthlyRent,
+        dayRent: rooms.dayRent,
         securityDeposit: rooms.securityDeposit,
         amenities: rooms.amenities,
         isActive: rooms.isActive,
@@ -297,8 +302,14 @@ export class DatabaseStorage implements IStorage {
       })
       .from(rooms)
       .leftJoin(properties, eq(rooms.propertyId, properties.id))
+      .leftJoin(occupancySubquery, eq(rooms.id, occupancySubquery.roomId))
       .where(whereConditions)
       .orderBy(properties.name, rooms.roomNumber);
+
+    // Filter only rooms that have available beds
+    return roomsWithOccupancy.filter(room => 
+      (room.totalBeds - (room.occupiedBeds || 0)) > 0
+    );
   }
 
   async getVacantBeds(propertyId?: string): Promise<any[]> {

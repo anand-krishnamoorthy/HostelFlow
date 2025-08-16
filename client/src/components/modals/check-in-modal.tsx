@@ -197,6 +197,8 @@ export function CheckInModal({ open, onOpenChange }: CheckInModalProps) {
     setSelectedPropertyId(propertyId);
     form.setValue("propertyId", propertyId);
     form.setValue("roomId", ""); // Reset room selection
+    form.setValue("bedId", ""); // Reset bed selection
+    setSelectedRoomId(""); // Reset room state
   };
 
   const handleRoomChange = (roomId: string) => {
@@ -317,7 +319,7 @@ export function CheckInModal({ open, onOpenChange }: CheckInModalProps) {
                     render={({ field }) => (
                       <FormItem>
                         <FormLabel>Property</FormLabel>
-                        <Select onValueChange={handlePropertyChange} value={field.value}>
+                        <Select onValueChange={handlePropertyChange} value={selectedPropertyId}>
                           <FormControl>
                             <SelectTrigger data-testid="select-property">
                               <SelectValue placeholder="Property" />
@@ -341,7 +343,7 @@ export function CheckInModal({ open, onOpenChange }: CheckInModalProps) {
                     render={({ field }) => (
                       <FormItem>
                         <FormLabel>Room</FormLabel>
-                        <Select onValueChange={handleRoomChange} value={field.value}>
+                        <Select onValueChange={handleRoomChange} value={selectedRoomId}>
                           <FormControl>
                             <SelectTrigger data-testid="select-room">
                               <SelectValue placeholder="Room" />
