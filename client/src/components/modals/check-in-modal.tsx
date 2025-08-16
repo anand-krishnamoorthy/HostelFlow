@@ -210,7 +210,9 @@ export function CheckInModal({ open, onOpenChange }: CheckInModalProps) {
     if (selectedRoom) {
       form.setValue("monthlyRent", selectedRoom.monthlyRent);
       form.setValue("dayRent", selectedRoom.dayRent || "0");
-      form.setValue("securityDeposit", selectedRoom.securityDeposit);
+      // Set security deposit based on booking type
+      const isDayRent = form.watch("isDayRentBooking");
+      form.setValue("securityDeposit", isDayRent ? "0" : selectedRoom.securityDeposit);
     }
   };
 
@@ -266,7 +268,8 @@ export function CheckInModal({ open, onOpenChange }: CheckInModalProps) {
   
   const numberOfDays = calculateDays();
   const rentAmount = isDayRentBooking ? (dayRent * numberOfDays) : monthlyRent;
-  const totalAmount = rentAmount + securityDeposit;
+  const effectiveSecurityDeposit = isDayRentBooking ? 0 : securityDeposit;
+  const totalAmount = rentAmount + effectiveSecurityDeposit;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -704,7 +707,19 @@ export function CheckInModal({ open, onOpenChange }: CheckInModalProps) {
                       <FormControl>
                         <Checkbox
                           checked={field.value}
-                          onCheckedChange={field.onChange}
+                          onCheckedChange={(checked) => {
+                            field.onChange(checked);
+                            // Update security deposit based on day rent booking status
+                            if (checked) {
+                              form.setValue("securityDeposit", "0");
+                            } else {
+                              // Restore original security deposit if room is selected
+                              const selectedRoom = availableRooms.find((room: any) => room.id === selectedRoomId);
+                              if (selectedRoom) {
+                                form.setValue("securityDeposit", selectedRoom.securityDeposit);
+                              }
+                            }
+                          }}
                           data-testid="checkbox-day-rent"
                         />
                       </FormControl>
@@ -769,10 +784,11 @@ export function CheckInModal({ open, onOpenChange }: CheckInModalProps) {
                       <FormControl>
                         <Input 
                           type="number" 
-                          placeholder="16000" 
+                          placeholder={isDayRentBooking ? "0 (Not required for day rent)" : "16000"} 
                           {...field} 
                           data-testid="input-security-deposit"
                           readOnly
+                          className={isDayRentBooking ? "opacity-50" : ""}
                         />
                       </FormControl>
                       <FormMessage />
@@ -783,9 +799,9 @@ export function CheckInModal({ open, onOpenChange }: CheckInModalProps) {
                   <p className="text-sm text-muted-foreground mb-1">
                     {isDayRentBooking ? (
                       <>
-                        Total (Day Rent × {numberOfDays} day{numberOfDays !== 1 ? 's' : ''} + Deposit)
+                        Total (Day Rent × {numberOfDays} day{numberOfDays !== 1 ? 's' : ''})
                         <br />
-                        <span className="text-xs">₹{dayRent} × {numberOfDays} + ₹{securityDeposit}</span>
+                        <span className="text-xs">₹{dayRent} × {numberOfDays} (No security deposit)</span>
                       </>
                     ) : (
                       'Total (Monthly + Deposit)'
