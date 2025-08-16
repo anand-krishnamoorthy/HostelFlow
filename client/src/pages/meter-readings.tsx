@@ -53,6 +53,12 @@ const formSchema = z.object({
   readingPeriod: z.string().min(1, "Reading period is required"), // YYYY-MM format
   bimonthlyCharges: z.number().min(0, "Bimonthly charges must be positive").optional(),
   notes: z.string().optional(),
+}).refine((data) => {
+  // Transform the special "all rooms" value to undefined for validation
+  if (data.roomId === '__all_rooms__') {
+    data.roomId = undefined;
+  }
+  return true;
 });
 
 type FormData = z.infer<typeof formSchema>;
@@ -99,7 +105,7 @@ export default function MeterReadingsPage() {
       
       const readingData: InsertMeterReading = {
         ...data,
-        roomId: data.roomId === 'none' ? undefined : data.roomId,
+        roomId: (data.roomId === '__all_rooms__' || data.roomId === '' || !data.roomId) ? undefined : data.roomId,
         unitsConsumed: unitsConsumed.toString(),
         totalAmount: totalAmount.toString(),
         currentReading: data.currentReading.toString(),
@@ -371,7 +377,7 @@ export default function MeterReadingsPage() {
                             </SelectTrigger>
                           </FormControl>
                           <SelectContent>
-                            <SelectItem value="none">All Rooms</SelectItem>
+                            <SelectItem value="__all_rooms__">All Rooms</SelectItem>
                             {propertyRooms.map((room) => (
                               <SelectItem key={room.id} value={room.id}>
                                 Room {room.roomNumber}
