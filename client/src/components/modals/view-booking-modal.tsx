@@ -56,10 +56,10 @@ export function ViewBookingModal({ open, onOpenChange, booking }: ViewBookingMod
   const proratedData = calculateProratedAmount();
   
   // Calculate total amount due at check-in
-  const totalAtCheckIn = proratedData.proratedRent + parseFloat(booking.securityDeposit) + parseFloat(booking.advanceAmount || 0);
+  const totalAtCheckIn = proratedData.proratedRent + parseFloat(booking.securityDeposit);
   
-  // Calculate amount paid (security deposit + advance)
-  const totalPaid = parseFloat(booking.securityDeposit) + parseFloat(booking.advanceAmount || 0);
+  // Calculate amount paid (only advance, security deposit is held as collateral)
+  const totalPaid = parseFloat(booking.advanceAmount || 0);
 
   const copyToClipboard = (text: string, label: string) => {
     navigator.clipboard.writeText(text);
@@ -304,11 +304,11 @@ export function ViewBookingModal({ open, onOpenChange, booking }: ViewBookingMod
                   </div>
                   <div className="flex justify-between">
                     <span className="text-green-600 dark:text-green-400">Security Deposit:</span>
-                    <span className="font-medium">₹{parseFloat(booking.securityDeposit).toLocaleString()}</span>
+                    <span className="font-medium text-orange-600 dark:text-orange-400">₹{parseFloat(booking.securityDeposit).toLocaleString()} <span className="text-xs">(Held)</span></span>
                   </div>
                   {booking.advanceAmount && parseFloat(booking.advanceAmount) > 0 && (
                     <div className="flex justify-between">
-                      <span className="text-green-600 dark:text-green-400">Advance Amount:</span>
+                      <span className="text-green-600 dark:text-green-400">Advance Payment:</span>
                       <span className="font-medium">₹{parseFloat(booking.advanceAmount).toLocaleString()}</span>
                     </div>
                   )}
@@ -318,15 +318,13 @@ export function ViewBookingModal({ open, onOpenChange, booking }: ViewBookingMod
                     <span className="text-green-700 dark:text-green-300">₹{totalAtCheckIn.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</span>
                   </div>
                   <div className="flex justify-between text-sm">
-                    <span className="text-blue-600 dark:text-blue-400">Amount Paid:</span>
+                    <span className="text-blue-600 dark:text-blue-400">Amount Paid (Advance):</span>
                     <span className="font-medium text-blue-600 dark:text-blue-400">₹{totalPaid.toLocaleString()}</span>
                   </div>
-                  {totalAtCheckIn - totalPaid > 0 && (
-                    <div className="flex justify-between text-sm">
-                      <span className="text-red-600 dark:text-red-400">Balance Due:</span>
-                      <span className="font-medium text-red-600 dark:text-red-400">₹{(totalAtCheckIn - totalPaid).toLocaleString('en-IN', { maximumFractionDigits: 0 })}</span>
-                    </div>
-                  )}
+                  <div className="flex justify-between text-sm">
+                    <span className="text-red-600 dark:text-red-400">Rent Balance Due:</span>
+                    <span className="font-medium text-red-600 dark:text-red-400">₹{(proratedData.proratedRent - totalPaid).toLocaleString('en-IN', { maximumFractionDigits: 0 })}</span>
+                  </div>
                 </div>
               </div>
 
