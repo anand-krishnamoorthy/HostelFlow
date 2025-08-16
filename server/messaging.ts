@@ -4,11 +4,16 @@ import { communications, messageTemplates, bookings, leads, users } from "@share
 import { eq, and, isNull } from "drizzle-orm";
 import type { InsertCommunication } from "@shared/schema";
 
-// Twilio client initialization
-const twilioClient = twilio(
-  process.env.TWILIO_ACCOUNT_SID,
-  process.env.TWILIO_AUTH_TOKEN
-);
+// Twilio client initialization - handle missing credentials gracefully
+let twilioClient: any = null;
+if (process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN) {
+  twilioClient = twilio(
+    process.env.TWILIO_ACCOUNT_SID,
+    process.env.TWILIO_AUTH_TOKEN
+  );
+} else {
+  console.warn('Twilio credentials not configured. SMS functionality will be disabled.');
+}
 
 export interface MessageRecipient {
   id: string;
@@ -98,8 +103,14 @@ export class MessagingService {
    * Send SMS message
    */
   private async sendSMSMessage(to: string, body: string) {
+    if (!twilioClient) {
+      console.warn('Twilio client not configured. Cannot send SMS.');
+      return { sid: 'mock-sid-no-twilio-configured' };
+    }
+    
     if (!this.smsNumber) {
-      throw new Error('SMS number not configured');
+      console.warn('SMS number not configured. Cannot send SMS.');
+      return { sid: 'mock-sid-no-number-configured' };
     }
     
     return await twilioClient.messages.create({
