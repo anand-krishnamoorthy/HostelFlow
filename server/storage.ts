@@ -1081,74 +1081,143 @@ export class DatabaseStorage implements IStorage {
       totalDaysInMonth
     });
 
-    // Check for meter-based electricity charges
+    // Check for electricity charges based on room configuration
     const roomData = await db.select().from(rooms).where(eq(rooms.id, booking.roomId));
-    const meterReadingResults = await db.select().from(meterReadings)
-      .where(and(
-        eq(meterReadings.roomId, booking.roomId),
-        eq(meterReadings.readingPeriod, month),
-        eq(meterReadings.isProcessed, false)
-      ));
-
-    for (const reading of meterReadingResults) {
-      let effectiveRate = parseFloat(reading.ratePerUnit.toString());
-      
-      // Use room's electricity rate if configured
-      if (roomData[0] && roomData[0].electricityIncluded && roomData[0].electricityRatePerUnit) {
-        effectiveRate = parseFloat(roomData[0].electricityRatePerUnit.toString());
-      }
-      
-      const unitsConsumed = parseFloat(reading.unitsConsumed.toString());
-      const totalElectricityAmount = unitsConsumed * effectiveRate;
-      
-      // Get all active bookings for this room to calculate shared costs  
+    const roomDetails = roomData[0];
+    
+    if (roomDetails && !roomDetails.ebIncludedInRent && !booking.isDayRentBooking) {
+      // Get all active bookings for this room to calculate shared costs
       const roomBookings = await db.select().from(bookings)
         .where(and(
-          eq(bookings.roomId, reading.roomId as string),
+          eq(bookings.roomId, booking.roomId),
           eq(bookings.status, 'active')
         ));
       
       const numberOfOccupants = roomBookings.length;
-      const sharedElectricityAmount = totalElectricityAmount / numberOfOccupants;
       
-      items.push({
-        itemType: 'electricity',
-        description: `Electricity consumption for ${booking.guestName} (shared among ${numberOfOccupants} occupants)\nMeter: ${reading.meterNumber}, Units: ${reading.unitsConsumed}, Rate: ₹${effectiveRate}`,
-        quantity: unitsConsumed / numberOfOccupants,
-        unitRate: effectiveRate,
-        amount: sharedElectricityAmount,
-        meterNumber: reading.meterNumber,
-        totalUnits: unitsConsumed,
-        totalElectricity: totalElectricityAmount,
-        numberOfOccupants
-      });
-      totalAmount += sharedElectricityAmount;
+      // Handle different electricity billing types
+      switch (roomDetails.electricityBillingType) {
+        case 'bimonthly_fixed':
+          // Check for bimonthly charges in meter readings
+          const bimonthlyReadings = await db.select().from(meterReadings)
+            .where(and(
+              eq(meterReadings.roomId, booking.roomId),
+              eq(meterReadings.readingPeriod, month),
+              eq(meterReadings.isProcessed, false)
+            ));
+          
+          for (const reading of bimonthlyReadings) {
+            const bimonthlyCharge = parseFloat(reading.bimonthlyCharges?.toString() || '0');
+            if (bimonthlyCharge > 0) {
+              const sharedBimonthlyAmount = bimonthlyCharge / numberOfOccupants;
+              
+              items.push({
+                itemType: 'electricity',
+                description: `Bimonthly electricity charges for ${booking.guestName} (shared among ${numberOfOccupants} occupants)\nMeter: ${reading.meterNumber}, Total: ₹${bimonthlyCharge}`,
+                quantity: 1,
+                unitRate: sharedBimonthlyAmount,
+                amount: sharedBimonthlyAmount,
+                meterNumber: reading.meterNumber,
+                totalUnits: 1,
+                totalElectricity: bimonthlyCharge,
+                numberOfOccupants
+              });
+              totalAmount += sharedBimonthlyAmount;
+            }
+          }
+          break;
+          
+        case 'meter_reading':
+          // Check for meter-based electricity charges (units consumed)
+          const meterReadingResults = await db.select().from(meterReadings)
+            .where(and(
+              eq(meterReadings.roomId, booking.roomId),
+              eq(meterReadings.readingPeriod, month),
+              eq(meterReadings.isProcessed, false)
+            ));
+
+          for (const reading of meterReadingResults) {
+            let effectiveRate = parseFloat(reading.ratePerUnit.toString());
+            
+            // Use room's electricity rate if configured
+            if (roomDetails.electricityIncluded && roomDetails.electricityRatePerUnit) {
+              effectiveRate = parseFloat(roomDetails.electricityRatePerUnit.toString());
+            }
+            
+            const unitsConsumed = parseFloat(reading.unitsConsumed.toString());
+            const totalAmount_calculated = parseFloat(reading.totalAmount?.toString() || '0');
+            
+            // Use calculated total amount if available, otherwise calculate from units
+            let totalElectricityAmount = totalAmount_calculated;
+            if (totalElectricityAmount === 0 && unitsConsumed > 0 && effectiveRate > 0) {
+              totalElectricityAmount = unitsConsumed * effectiveRate;
+            }
+            
+            // Also check for bimonthly charges in meter readings
+            const bimonthlyCharge = parseFloat(reading.bimonthlyCharges?.toString() || '0');
+            if (bimonthlyCharge > 0) {
+              totalElectricityAmount += bimonthlyCharge;
+            }
+            
+            if (totalElectricityAmount > 0) {
+              const sharedElectricityAmount = totalElectricityAmount / numberOfOccupants;
+              
+              let description = `Electricity consumption for ${booking.guestName} (shared among ${numberOfOccupants} occupants)\nMeter: ${reading.meterNumber}`;
+              if (unitsConsumed > 0) {
+                description += `, Units: ${reading.unitsConsumed}, Rate: ₹${effectiveRate}`;
+              }
+              if (bimonthlyCharge > 0) {
+                description += `, Bimonthly: ₹${bimonthlyCharge}`;
+              }
+              
+              items.push({
+                itemType: 'electricity',
+                description: description,
+                quantity: unitsConsumed > 0 ? unitsConsumed / numberOfOccupants : 1,
+                unitRate: effectiveRate > 0 ? effectiveRate : totalElectricityAmount,
+                amount: sharedElectricityAmount,
+                meterNumber: reading.meterNumber,
+                totalUnits: unitsConsumed,
+                totalElectricity: totalElectricityAmount,
+                numberOfOccupants
+              });
+              totalAmount += sharedElectricityAmount;
+            }
+          }
+          break;
+          
+        case 'room_rate':
+          // Fixed rate per room - need to implement electricity charges table lookup
+          const electricityChargeResults = await db.select().from(electricityCharges)
+            .where(and(
+              eq(electricityCharges.roomId, booking.roomId),
+              eq(electricityCharges.isActive, true)
+            ));
+          
+          for (const charge of electricityChargeResults) {
+            const baseCharge = parseFloat(charge.baseElectricityCharge?.toString() || '0');
+            const acCharge = charge.hasAC ? parseFloat(charge.acChargePerMonth?.toString() || '0') : 0;
+            const roomElectricityTotal = baseCharge + acCharge;
+            
+            if (roomElectricityTotal > 0) {
+              const sharedRoomAmount = roomElectricityTotal / numberOfOccupants;
+              
+              items.push({
+                itemType: 'electricity',
+                description: `Room electricity charges for ${booking.guestName} (shared among ${numberOfOccupants} occupants)\nBase: ₹${baseCharge}${charge.hasAC ? `, AC: ₹${acCharge}` : ''}`,
+                quantity: 1,
+                unitRate: roomElectricityTotal,
+                amount: sharedRoomAmount,
+                totalUnits: 1,
+                totalElectricity: roomElectricityTotal,
+                numberOfOccupants
+              });
+              totalAmount += sharedRoomAmount;
+            }
+          }
+          break;
+      }
     }
-
-    // Check for meter reading charges
-    const meterReadingsData = await db.select().from(meterReadings)
-      .where(and(
-        eq(meterReadings.roomId, booking.roomId),
-        eq(meterReadings.readingPeriod, month),
-        eq(meterReadings.isProcessed, false)
-      ));
-
-    for (const reading of meterReadingsData) {
-      const consumptionAmount = parseFloat(reading.totalAmount.toString());
-      
-      items.push({
-        itemType: 'electricity',
-        description: `Meter consumption charges for ${booking.guestName} (${reading.unitsConsumed} units @ ₹${reading.ratePerUnit}/unit)`,
-        quantity: parseFloat(reading.unitsConsumed.toString()),
-        unitRate: parseFloat(reading.ratePerUnit.toString()),
-        amount: consumptionAmount,
-        meterNumber: reading.meterNumber
-      });
-      totalAmount += consumptionAmount;
-    }
-
-    // Get room details for the preview
-    const roomDetails = roomData[0] || await db.select().from(rooms).where(eq(rooms.id, booking.roomId)).then(r => r[0]);
 
     // Determine electricity type based on room configuration and booking type
     let electricityType = 'N/A';
