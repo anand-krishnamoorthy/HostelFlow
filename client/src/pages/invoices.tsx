@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -7,7 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { FileText, Download, Plus, Calendar, IndianRupee, Eye, User, Phone, ChevronDown, ChevronRight, Zap, UserPlus } from "lucide-react";
+import { FileText, Download, Plus, Calendar, IndianRupee, Eye, User, Phone, ChevronDown, ChevronRight, Zap, UserPlus, Search } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 
@@ -215,6 +215,10 @@ export default function InvoicesPage() {
   // Manual Invoice Creation State
   const [selectedBookingId, setSelectedBookingId] = useState<string>("");
   const [manualInvoiceMonth, setManualInvoiceMonth] = useState<string>("");
+  const [guestSearchTerm, setGuestSearchTerm] = useState<string>("");
+  const [showGuestDropdown, setShowGuestDropdown] = useState<boolean>(false);
+  const [selectedGuest, setSelectedGuest] = useState<any>(null);
+  const guestSearchRef = useRef<HTMLDivElement>(null);
 
   const { data: properties = [] } = useQuery({
     queryKey: ['/api/properties'],
@@ -314,6 +318,9 @@ export default function InvoicesPage() {
       // Reset form
       setSelectedBookingId("");
       setManualInvoiceMonth("");
+      setGuestSearchTerm("");
+      setSelectedGuest(null);
+      setShowGuestDropdown(false);
       // Refresh invoices
       queryClient.invalidateQueries({ queryKey: ['/api/invoices'] });
     },
@@ -392,6 +399,37 @@ export default function InvoicesPage() {
     });
   };
 
+  // Filter guests based on search term
+  const filteredGuests = (activeBookings as any[]).filter((booking: any) => {
+    if (!guestSearchTerm) return true;
+    const searchLower = guestSearchTerm.toLowerCase();
+    return (
+      booking.guestName?.toLowerCase().includes(searchLower) ||
+      booking.guestPhone?.includes(guestSearchTerm) ||
+      booking.propertyName?.toLowerCase().includes(searchLower) ||
+      booking.roomNumber?.toString().includes(guestSearchTerm)
+    );
+  });
+
+  const handleGuestSelect = (booking: any) => {
+    setSelectedGuest(booking);
+    setSelectedBookingId(booking.id);
+    setGuestSearchTerm(`${booking.guestName} - ${booking.propertyName} Room ${booking.roomNumber}`);
+    setShowGuestDropdown(false);
+  };
+
+  const handleGuestSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const value = e.target.value;
+    setGuestSearchTerm(value);
+    setShowGuestDropdown(true);
+    
+    // Clear selection if search term is cleared
+    if (!value) {
+      setSelectedGuest(null);
+      setSelectedBookingId("");
+    }
+  };
+
   // Generate month options (current month and next 12 months)
   const generateMonthOptions = () => {
     const months = [];
@@ -406,6 +444,20 @@ export default function InvoicesPage() {
     
     return months;
   };
+
+  // Close dropdown when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (guestSearchRef.current && !guestSearchRef.current.contains(event.target as Node)) {
+        setShowGuestDropdown(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, []);
 
   return (
     <div className="p-6 space-y-6">
@@ -494,26 +546,64 @@ export default function InvoicesPage() {
         </CardHeader>
         <CardContent>
           <div className="flex flex-col md:flex-row gap-4 items-end">
-            <div className="flex-1">
-              <label className="block text-sm font-medium mb-2">Select Guest</label>
-              <Select value={selectedBookingId} onValueChange={setSelectedBookingId}>
-                <SelectTrigger data-testid="select-manual-guest">
-                  <SelectValue placeholder="Choose active guest" />
-                </SelectTrigger>
-                <SelectContent>
-                  {(activeBookings as any[]).map((booking: any) => (
-                    <SelectItem key={booking.id} value={booking.id}>
-                      <div className="flex items-center gap-2">
-                        <User className="h-4 w-4" />
-                        <span>{booking.guestName}</span>
-                        <span className="text-xs text-muted-foreground">
-                          ({booking.propertyName} - Room {booking.roomNumber})
-                        </span>
+            <div className="flex-1 relative" ref={guestSearchRef}>
+              <label className="block text-sm font-medium mb-2">Search Guest</label>
+              <div className="relative">
+                <Search className="absolute left-3 top-3 h-4 w-4 text-slate-400" />
+                <Input
+                  type="text"
+                  placeholder="Search by name, phone, property, or room..."
+                  value={guestSearchTerm}
+                  onChange={handleGuestSearchChange}
+                  onFocus={() => setShowGuestDropdown(true)}
+                  className="pl-10"
+                  data-testid="input-guest-search"
+                />
+                
+                {/* Search Results Dropdown */}
+                {showGuestDropdown && guestSearchTerm && filteredGuests.length > 0 && (
+                  <div className="absolute z-50 w-full mt-1 max-h-60 overflow-auto bg-white border border-slate-200 rounded-md shadow-lg">
+                    {filteredGuests.slice(0, 10).map((booking: any) => (
+                      <div
+                        key={booking.id}
+                        onClick={() => handleGuestSelect(booking)}
+                        className="px-4 py-3 hover:bg-slate-50 cursor-pointer border-b border-slate-100 last:border-b-0"
+                        data-testid={`guest-option-${booking.id}`}
+                      >
+                        <div className="flex items-center gap-3">
+                          <User className="h-4 w-4 text-slate-400" />
+                          <div className="flex-1">
+                            <div className="font-medium text-slate-900">{booking.guestName}</div>
+                            <div className="text-sm text-slate-500 flex items-center gap-2">
+                              <Phone className="h-3 w-3" />
+                              {booking.guestPhone}
+                            </div>
+                          </div>
+                          <div className="text-right text-sm">
+                            <div className="font-medium text-slate-700">{booking.propertyName}</div>
+                            <div className="text-slate-500">Room {booking.roomNumber}</div>
+                          </div>
+                        </div>
                       </div>
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                    ))}
+                    
+                    {filteredGuests.length > 10 && (
+                      <div className="px-4 py-2 text-center text-sm text-slate-500 bg-slate-50">
+                        Showing first 10 results. Continue typing to narrow down...
+                      </div>
+                    )}
+                  </div>
+                )}
+                
+                {/* No Results */}
+                {showGuestDropdown && guestSearchTerm && filteredGuests.length === 0 && (
+                  <div className="absolute z-50 w-full mt-1 bg-white border border-slate-200 rounded-md shadow-lg">
+                    <div className="px-4 py-3 text-center text-slate-500">
+                      No guests found matching "{guestSearchTerm}"
+                    </div>
+                  </div>
+                )}
+              </div>
             </div>
             
             <div className="flex-1">
