@@ -58,46 +58,44 @@ export function ViewBookingModal({ open, onOpenChange, booking }: ViewBookingMod
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="max-w-7xl max-h-[95vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-3">
-            <User className="h-5 w-5" />
+          <DialogTitle className="flex items-center gap-3 text-xl">
+            <User className="h-6 w-6" />
             Booking Details - {booking.guestName}
           </DialogTitle>
         </DialogHeader>
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
           {/* Guest Information */}
           <Card>
-            <CardHeader>
-              <CardTitle className="text-lg flex items-center gap-2">
-                <User className="h-5 w-5" />
+            <CardHeader className="pb-3">
+              <CardTitle className="text-base flex items-center gap-2">
+                <User className="h-4 w-4" />
                 Guest Information
               </CardTitle>
             </CardHeader>
-            <CardContent className="space-y-4">
+            <CardContent className="space-y-3">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm text-muted-foreground">Full Name</p>
-                  <p className="font-medium">{booking.guestName}</p>
+                  <p className="text-xs text-muted-foreground">Full Name</p>
+                  <p className="font-medium text-sm">{booking.guestName}</p>
                 </div>
                 <Button
                   variant="ghost"
                   size="sm"
                   onClick={() => copyToClipboard(booking.guestName, "Guest name")}
                 >
-                  <Copy className="h-4 w-4" />
+                  <Copy className="h-3 w-3" />
                 </Button>
               </div>
 
-              <Separator />
-
               <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <Phone className="h-4 w-4 text-muted-foreground" />
+                <div className="flex items-center gap-2">
+                  <Phone className="h-3 w-3 text-muted-foreground" />
                   <div>
-                    <p className="text-sm text-muted-foreground">Phone Number</p>
-                    <p className="font-medium">{booking.guestPhone}</p>
+                    <p className="text-xs text-muted-foreground">Phone</p>
+                    <p className="font-medium text-sm">{booking.guestPhone}</p>
                   </div>
                 </div>
                 <Button
@@ -105,89 +103,76 @@ export function ViewBookingModal({ open, onOpenChange, booking }: ViewBookingMod
                   size="sm"
                   onClick={() => copyToClipboard(booking.guestPhone, "Phone number")}
                 >
-                  <Copy className="h-4 w-4" />
+                  <Copy className="h-3 w-3" />
                 </Button>
               </div>
 
               {booking.guestEmail && (
-                <>
-                  <Separator />
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      <Mail className="h-4 w-4 text-muted-foreground" />
-                      <div>
-                        <p className="text-sm text-muted-foreground">Email</p>
-                        <p className="font-medium">{booking.guestEmail}</p>
-                      </div>
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Mail className="h-3 w-3 text-muted-foreground" />
+                    <div>
+                      <p className="text-xs text-muted-foreground">Email</p>
+                      <p className="font-medium text-sm">{booking.guestEmail}</p>
                     </div>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => copyToClipboard(booking.guestEmail, "Email")}
-                    >
-                      <Copy className="h-4 w-4" />
-                    </Button>
                   </div>
-                </>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => copyToClipboard(booking.guestEmail, "Email")}
+                  >
+                    <Copy className="h-3 w-3" />
+                  </Button>
+                </div>
               )}
 
               {booking.guestDOB && (
-                <>
-                  <Separator />
-                  <div className="flex items-center gap-3">
-                    <Calendar className="h-4 w-4 text-muted-foreground" />
-                    <div>
-                      <p className="text-sm text-muted-foreground">Date of Birth</p>
-                      <p className="font-medium">{format(new Date(booking.guestDOB), 'dd MMM yyyy')}</p>
-                    </div>
+                <div className="flex items-center gap-2">
+                  <Calendar className="h-3 w-3 text-muted-foreground" />
+                  <div>
+                    <p className="text-xs text-muted-foreground">Date of Birth</p>
+                    <p className="font-medium text-sm">{format(new Date(booking.guestDOB), 'dd MMM yyyy')}</p>
                   </div>
-                </>
+                </div>
               )}
 
               {booking.guestProfession && (
-                <>
-                  <Separator />
-                  <div>
-                    <p className="text-sm text-muted-foreground">Profession</p>
-                    <p className="font-medium">{booking.guestProfession}</p>
-                  </div>
-                </>
+                <div>
+                  <p className="text-xs text-muted-foreground">Profession</p>
+                  <p className="font-medium text-sm">{booking.guestProfession}</p>
+                </div>
               )}
             </CardContent>
           </Card>
 
           {/* Property & Room Information */}
           <Card>
-            <CardHeader>
-              <CardTitle className="text-lg flex items-center gap-2">
-                <MapPin className="h-5 w-5" />
+            <CardHeader className="pb-3">
+              <CardTitle className="text-base flex items-center gap-2">
+                <MapPin className="h-4 w-4" />
                 Property & Room Details
               </CardTitle>
             </CardHeader>
-            <CardContent className="space-y-4">
+            <CardContent className="space-y-3">
               <div>
-                <p className="text-sm text-muted-foreground">Property</p>
-                <p className="font-medium">{booking.propertyName}</p>
-                <p className="text-sm text-gray-500">{booking.propertyAddress}</p>
+                <p className="text-xs text-muted-foreground">Property</p>
+                <p className="font-medium text-sm">{booking.propertyName}</p>
+                <p className="text-xs text-gray-500">{booking.propertyAddress}</p>
               </div>
 
-              <Separator />
-
-              <div className="flex items-center gap-3">
-                <Bed className="h-4 w-4 text-muted-foreground" />
+              <div className="flex items-center gap-2">
+                <Bed className="h-3 w-3 text-muted-foreground" />
                 <div>
-                  <p className="text-sm text-muted-foreground">Room & Bed</p>
-                  <p className="font-medium">
+                  <p className="text-xs text-muted-foreground">Room & Bed</p>
+                  <p className="font-medium text-sm">
                     Room {booking.roomNumber} - Bed {booking.bedNumber}
                   </p>
-                  <p className="text-sm text-gray-500 capitalize">{booking.roomType} occupancy</p>
+                  <p className="text-xs text-gray-500 capitalize">{booking.roomType} occupancy</p>
                 </div>
               </div>
 
-              <Separator />
-
               <div>
-                <p className="text-sm text-muted-foreground">Booking Status</p>
+                <p className="text-xs text-muted-foreground">Booking Status</p>
                 <Badge 
                   variant={getStatusBadgeVariant(booking.status)}
                   className="flex items-center gap-1 w-fit mt-1"
@@ -199,199 +184,195 @@ export function ViewBookingModal({ open, onOpenChange, booking }: ViewBookingMod
             </CardContent>
           </Card>
 
-          {/* Booking Timeline */}
+          {/* Financial Information - Combined with Timeline */}
           <Card>
-            <CardHeader>
-              <CardTitle className="text-lg flex items-center gap-2">
-                <Calendar className="h-5 w-5" />
-                Booking Timeline
+            <CardHeader className="pb-3">
+              <CardTitle className="text-base flex items-center gap-2">
+                <DollarSign className="h-4 w-4" />
+                Financial & Timeline Details
               </CardTitle>
             </CardHeader>
-            <CardContent className="space-y-4">
-              <div>
-                <p className="text-sm text-muted-foreground">Check-in Date</p>
-                <p className="font-medium">{format(new Date(booking.checkInDate), 'dd MMM yyyy')}</p>
+            <CardContent className="space-y-3">
+              {/* Financial Section */}
+              <div className="space-y-2">
+                <div className="flex items-center gap-2">
+                  <CreditCard className="h-3 w-3 text-muted-foreground" />
+                  <div>
+                    <p className="text-xs text-muted-foreground">Monthly Rent</p>
+                    <p className="font-medium text-base">₹{parseFloat(booking.monthlyRent).toLocaleString()}</p>
+                  </div>
+                </div>
+
+                {booking.dayRent && parseFloat(booking.dayRent) > 0 && (
+                  <div className="flex items-center gap-2">
+                    <div className="w-3"></div>
+                    <div>
+                      <p className="text-xs text-muted-foreground">Day Rent</p>
+                      <div className="flex items-center gap-2">
+                        <p className="font-medium text-sm">₹{parseFloat(booking.dayRent).toLocaleString()}</p>
+                        {booking.isDayRentBooking && (
+                          <Badge variant="secondary" className="text-xs px-1 py-0">Day Rent Booking</Badge>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                <div className="flex items-center gap-2">
+                  <div className="w-3"></div>
+                  <div>
+                    <p className="text-xs text-muted-foreground">Security Deposit</p>
+                    <p className="font-medium text-sm">₹{parseFloat(booking.securityDeposit).toLocaleString()}</p>
+                  </div>
+                </div>
+
+                {booking.advanceAmount && parseFloat(booking.advanceAmount) > 0 && (
+                  <div className="flex items-center gap-2">
+                    <div className="w-3"></div>
+                    <div>
+                      <p className="text-xs text-muted-foreground">Advance Amount</p>
+                      <p className="font-medium text-sm">₹{parseFloat(booking.advanceAmount).toLocaleString()}</p>
+                    </div>
+                  </div>
+                )}
               </div>
-
-              {booking.checkOutDate && (
-                <>
-                  <Separator />
-                  <div>
-                    <p className="text-sm text-muted-foreground">Check-out Date</p>
-                    <p className="font-medium">{format(new Date(booking.checkOutDate), 'dd MMM yyyy')}</p>
-                  </div>
-                </>
-              )}
-
-              {booking.noticeDate && (
-                <>
-                  <Separator />
-                  <div>
-                    <p className="text-sm text-muted-foreground">Notice Given Date</p>
-                    <p className="font-medium">{format(new Date(booking.noticeDate), 'dd MMM yyyy')}</p>
-                  </div>
-                </>
-              )}
 
               <Separator />
 
-              <div>
-                <p className="text-sm text-muted-foreground">Created On</p>
-                <p className="font-medium">{format(new Date(booking.createdAt), 'dd MMM yyyy HH:mm')}</p>
-              </div>
-            </CardContent>
-          </Card>
+              {/* Timeline Section */}
+              <div className="space-y-2">
+                <div className="flex items-center gap-2">
+                  <Calendar className="h-3 w-3 text-muted-foreground" />
+                  <div>
+                    <p className="text-xs text-muted-foreground">Check-in Date</p>
+                    <p className="font-medium text-sm">{format(new Date(booking.checkInDate), 'dd MMM yyyy')}</p>
+                  </div>
+                </div>
 
-          {/* Financial Information */}
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-lg flex items-center gap-2">
-                <DollarSign className="h-5 w-5" />
-                Financial Details
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="flex items-center gap-3">
-                <CreditCard className="h-4 w-4 text-muted-foreground" />
-                <div>
-                  <p className="text-sm text-muted-foreground">Monthly Rent</p>
-                  <p className="font-medium text-lg">₹{parseFloat(booking.monthlyRent).toLocaleString()}</p>
+                {booking.checkOutDate && (
+                  <div className="flex items-center gap-2">
+                    <div className="w-3"></div>
+                    <div>
+                      <p className="text-xs text-muted-foreground">Check-out Date</p>
+                      <p className="font-medium text-sm">{format(new Date(booking.checkOutDate), 'dd MMM yyyy')}</p>
+                    </div>
+                  </div>
+                )}
+
+                {booking.noticeDate && (
+                  <div className="flex items-center gap-2">
+                    <div className="w-3"></div>
+                    <div>
+                      <p className="text-xs text-muted-foreground">Notice Given Date</p>
+                      <p className="font-medium text-sm">{format(new Date(booking.noticeDate), 'dd MMM yyyy')}</p>
+                    </div>
+                  </div>
+                )}
+
+                <div className="flex items-center gap-2">
+                  <div className="w-3"></div>
+                  <div>
+                    <p className="text-xs text-muted-foreground">Created On</p>
+                    <p className="font-medium text-sm">{format(new Date(booking.createdAt), 'dd MMM yyyy HH:mm')}</p>
+                  </div>
                 </div>
               </div>
-
-              {booking.dayRent && parseFloat(booking.dayRent) > 0 && (
-                <>
-                  <Separator />
-                  <div>
-                    <p className="text-sm text-muted-foreground">Day Rent</p>
-                    <p className="font-medium">₹{parseFloat(booking.dayRent).toLocaleString()}</p>
-                    {booking.isDayRentBooking && (
-                      <Badge variant="secondary" className="mt-1">Day Rent Booking</Badge>
-                    )}
-                  </div>
-                </>
-              )}
-
-              <Separator />
-
-              <div>
-                <p className="text-sm text-muted-foreground">Security Deposit</p>
-                <p className="font-medium">₹{parseFloat(booking.securityDeposit).toLocaleString()}</p>
-              </div>
-
-              {booking.advanceAmount && parseFloat(booking.advanceAmount) > 0 && (
-                <>
-                  <Separator />
-                  <div>
-                    <p className="text-sm text-muted-foreground">Advance Amount</p>
-                    <p className="font-medium">₹{parseFloat(booking.advanceAmount).toLocaleString()}</p>
-                  </div>
-                </>
-              )}
             </CardContent>
           </Card>
         </div>
 
-        {/* Contact Information (if available) */}
-        {(booking.emergencyContactName || booking.alternateContactName) && (
-          <Card className="mt-6">
-            <CardHeader>
-              <CardTitle className="text-lg flex items-center gap-2">
-                <Phone className="h-5 w-5" />
-                Emergency & Alternate Contacts
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              {booking.emergencyContactName && (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        {/* Contact Information & Additional Information - Row 2 */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mt-4">
+          {/* Contact Information */}
+          {(booking.emergencyContactName || booking.alternateContactName) && (
+            <Card>
+              <CardHeader className="pb-3">
+                <CardTitle className="text-base flex items-center gap-2">
+                  <Phone className="h-4 w-4" />
+                  Emergency & Alternate Contacts
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                {booking.emergencyContactName && (
+                  <div className="space-y-2">
+                    <div>
+                      <p className="text-xs text-muted-foreground">Emergency Contact Name</p>
+                      <p className="font-medium text-sm">{booking.emergencyContactName}</p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-muted-foreground">Emergency Contact Phone</p>
+                      <p className="font-medium text-sm">{booking.emergencyContactPhone}</p>
+                    </div>
+                  </div>
+                )}
+
+                {booking.alternateContactName && (
+                  <div className="space-y-2">
+                    {booking.emergencyContactName && <Separator />}
+                    <div>
+                      <p className="text-xs text-muted-foreground">Alternate Contact Name</p>
+                      <p className="font-medium text-sm">{booking.alternateContactName}</p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-muted-foreground">Alternate Contact Phone</p>
+                      <p className="font-medium text-sm">{booking.alternateContactPhone}</p>
+                    </div>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Additional Information */}
+          {(booking.guestAddress || booking.permanentAddress || booking.vehicleRegistration || booking.idProofNumber) && (
+            <Card>
+              <CardHeader className="pb-3">
+                <CardTitle className="text-base">Additional Information</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                {booking.guestAddress && (
                   <div>
-                    <p className="text-sm text-muted-foreground">Emergency Contact Name</p>
-                    <p className="font-medium">{booking.emergencyContactName}</p>
+                    <p className="text-xs text-muted-foreground">Current Address</p>
+                    <p className="font-medium text-sm">{booking.guestAddress}</p>
                   </div>
+                )}
+
+                {booking.permanentAddress && (
                   <div>
-                    <p className="text-sm text-muted-foreground">Emergency Contact Phone</p>
-                    <p className="font-medium">{booking.emergencyContactPhone}</p>
+                    <p className="text-xs text-muted-foreground">Permanent Address</p>
+                    <p className="font-medium text-sm">{booking.permanentAddress}</p>
                   </div>
-                </div>
-              )}
+                )}
 
-              {booking.alternateContactName && (
-                <>
-                  {booking.emergencyContactName && <Separator />}
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {booking.vehicleRegistration && (
+                  <div className="space-y-2">
                     <div>
-                      <p className="text-sm text-muted-foreground">Alternate Contact Name</p>
-                      <p className="font-medium">{booking.alternateContactName}</p>
+                      <p className="text-xs text-muted-foreground">Vehicle Type</p>
+                      <p className="font-medium text-sm capitalize">{booking.vehicleType || 'Not specified'}</p>
                     </div>
                     <div>
-                      <p className="text-sm text-muted-foreground">Alternate Contact Phone</p>
-                      <p className="font-medium">{booking.alternateContactPhone}</p>
+                      <p className="text-xs text-muted-foreground">Vehicle Registration</p>
+                      <p className="font-medium text-sm">{booking.vehicleRegistration}</p>
                     </div>
                   </div>
-                </>
-              )}
-            </CardContent>
-          </Card>
-        )}
+                )}
 
-        {/* Additional Information */}
-        {(booking.guestAddress || booking.permanentAddress || booking.vehicleRegistration || booking.idProofNumber) && (
-          <Card className="mt-6">
-            <CardHeader>
-              <CardTitle className="text-lg">Additional Information</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              {booking.guestAddress && (
-                <div>
-                  <p className="text-sm text-muted-foreground">Current Address</p>
-                  <p className="font-medium">{booking.guestAddress}</p>
-                </div>
-              )}
-
-              {booking.permanentAddress && (
-                <>
-                  {booking.guestAddress && <Separator />}
-                  <div>
-                    <p className="text-sm text-muted-foreground">Permanent Address</p>
-                    <p className="font-medium">{booking.permanentAddress}</p>
-                  </div>
-                </>
-              )}
-
-              {booking.vehicleRegistration && (
-                <>
-                  <Separator />
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {booking.idProofNumber && (
+                  <div className="space-y-2">
                     <div>
-                      <p className="text-sm text-muted-foreground">Vehicle Type</p>
-                      <p className="font-medium capitalize">{booking.vehicleType || 'Not specified'}</p>
+                      <p className="text-xs text-muted-foreground">ID Proof Type</p>
+                      <p className="font-medium text-sm">{booking.idProofType}</p>
                     </div>
                     <div>
-                      <p className="text-sm text-muted-foreground">Vehicle Registration</p>
-                      <p className="font-medium">{booking.vehicleRegistration}</p>
+                      <p className="text-xs text-muted-foreground">ID Proof Number</p>
+                      <p className="font-medium text-sm">{booking.idProofNumber}</p>
                     </div>
                   </div>
-                </>
-              )}
-
-              {booking.idProofNumber && (
-                <>
-                  <Separator />
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div>
-                      <p className="text-sm text-muted-foreground">ID Proof Type</p>
-                      <p className="font-medium">{booking.idProofType}</p>
-                    </div>
-                    <div>
-                      <p className="text-sm text-muted-foreground">ID Proof Number</p>
-                      <p className="font-medium">{booking.idProofNumber}</p>
-                    </div>
-                  </div>
-                </>
-              )}
-            </CardContent>
-          </Card>
-        )}
+                )}
+              </CardContent>
+            </Card>
+          )}
+        </div>
       </DialogContent>
     </Dialog>
   );
