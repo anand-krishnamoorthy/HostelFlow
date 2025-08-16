@@ -126,6 +126,30 @@ export function CheckInModal({ open, onOpenChange }: CheckInModalProps) {
   });
 
   const onSubmit = (data: InsertBooking) => {
+    // Validate checkout date for day rent bookings
+    if (data.isDayRentBooking && !data.checkOutDate) {
+      toast({
+        title: "Validation Error",
+        description: "Checkout date is required for day rent bookings",
+        variant: "destructive",
+      });
+      return;
+    }
+    
+    // Ensure checkout date is after check-in date for day rent bookings
+    if (data.isDayRentBooking && data.checkInDate && data.checkOutDate) {
+      const checkIn = new Date(data.checkInDate);
+      const checkOut = new Date(data.checkOutDate);
+      if (checkOut <= checkIn) {
+        toast({
+          title: "Validation Error",
+          description: "Checkout date must be after check-in date",
+          variant: "destructive",
+        });
+        return;
+      }
+    }
+
     // Clean up data - handle null/empty values properly
     const cleanedData = {
       ...data,
