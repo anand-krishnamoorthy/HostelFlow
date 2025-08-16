@@ -1307,6 +1307,68 @@ export class DatabaseStorage implements IStorage {
     return await db.select().from(meterReadings).orderBy(desc(meterReadings.createdAt));
   }
 
+  async checkDuplicateMeterReading(
+    propertyId: string, 
+    meterNumber: string, 
+    readingPeriod: string,
+    roomId?: string
+  ): Promise<{
+    isDuplicate: boolean;
+    message: string;
+    conflictType?: string;
+    existingEntry?: any;
+  }> {
+    // Check for existing entries for the same property, meter, and period
+    const existingReadings = await db
+      .select()
+      .from(meterReadings)
+      .where(and(
+        eq(meterReadings.propertyId, propertyId),
+        eq(meterReadings.meterNumber, meterNumber),
+        eq(meterReadings.readingPeriod, readingPeriod)
+      ));
+
+    if (existingReadings.length === 0) {
+      return { isDuplicate: false, message: "No duplicate found" };
+    }
+
+    // Check for specific conflicts
+    for (const existing of existingReadings) {
+      // Conflict 1: Specific room entry when "All Rooms" already exists
+      if (!existing.roomId && roomId) {
+        return {
+          isDuplicate: true,
+          message: `Cannot add specific room entry. An "All Rooms" entry already exists for meter ${meterNumber} in period ${readingPeriod}.`,
+          conflictType: "all_rooms_exists",
+          existingEntry: existing
+        };
+      }
+
+      // Conflict 2: "All Rooms" entry when specific room entries exist
+      if (existing.roomId && !roomId) {
+        return {
+          isDuplicate: true,
+          message: `Cannot add "All Rooms" entry. Specific room entries already exist for meter ${meterNumber} in period ${readingPeriod}.`,
+          conflictType: "specific_rooms_exist",
+          existingEntry: existing
+        };
+      }
+
+      // Conflict 3: Exact duplicate (same property, meter, period, and room)
+      if (existing.roomId === roomId) {
+        const roomInfo = roomId ? `room ${existing.roomId}` : "All Rooms";
+        return {
+          isDuplicate: true,
+          message: `Duplicate entry found for meter ${meterNumber} in ${roomInfo} for period ${readingPeriod}.`,
+          conflictType: "exact_duplicate",
+          existingEntry: existing
+        };
+      }
+    }
+
+    return { isDuplicate: false, message: "No duplicate found" };
+  }
+
   async createMeterReading(reading: InsertMeterReading): Promise<MeterReading> {
     const [newReading] = await db.insert(meterReadings).values(reading).returning();
     return newReading;

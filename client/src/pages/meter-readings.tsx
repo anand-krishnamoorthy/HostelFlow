@@ -119,10 +119,30 @@ export default function MeterReadingsPage() {
         description: "Meter reading added successfully",
       });
     },
-    onError: (error) => {
+    onError: (error: any) => {
+      console.error('Error creating meter reading:', error);
+      
+      // Check if it's a duplicate entry error
+      const errorMessage = error?.response?.data?.message || "Failed to add meter reading";
+      const conflictType = error?.response?.data?.conflictType;
+      
+      let description = errorMessage;
+      let title = "Error";
+      
+      if (conflictType === "exact_duplicate") {
+        title = "Duplicate Entry";
+        description = "This meter reading already exists for the selected property and period.";
+      } else if (conflictType === "all_rooms_exists") {
+        title = "Entry Conflict";
+        description = "Cannot add specific room entry. An 'All Rooms' entry already exists for this meter and period.";
+      } else if (conflictType === "specific_rooms_exist") {
+        title = "Entry Conflict";
+        description = "Cannot add 'All Rooms' entry. Specific room entries already exist for this meter and period.";
+      }
+      
       toast({
-        title: "Error",
-        description: "Failed to add meter reading",
+        title: title,
+        description: description,
         variant: "destructive",
       });
     },

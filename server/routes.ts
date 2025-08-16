@@ -1282,6 +1282,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const userId = req.user.claims.sub;
       const data = insertMeterReadingSchema.parse({ ...req.body, uploadedBy: userId });
+      
+      // Check for duplicate entries for the same property, meter, and period
+      const duplicateCheck = await storage.checkDuplicateMeterReading(
+        data.propertyId, 
+        data.meterNumber, 
+        data.readingPeriod,
+        data.roomId || undefined
+      );
+      
+      if (duplicateCheck.isDuplicate) {
+        return res.status(400).json({ 
+          message: duplicateCheck.message,
+          conflictType: duplicateCheck.conflictType,
+          existingEntry: duplicateCheck.existingEntry
+        });
+      }
+      
       const reading = await storage.createMeterReading(data);
       res.status(201).json(reading);
     } catch (error) {
