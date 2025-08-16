@@ -36,7 +36,8 @@ export function CheckInModal({ open, onOpenChange }: CheckInModalProps) {
   });
 
   const { data: availableRooms = [] } = useQuery<any[]>({
-    queryKey: ['/api/rooms/available', selectedPropertyId],
+    queryKey: ['/api/rooms/vacant', selectedPropertyId],
+    queryFn: () => fetch(`/api/rooms/vacant${selectedPropertyId ? `?propertyId=${selectedPropertyId}` : ''}`).then(res => res.json()),
     enabled: !!selectedPropertyId,
   });
 
