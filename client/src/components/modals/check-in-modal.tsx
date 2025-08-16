@@ -265,9 +265,35 @@ export function CheckInModal({ open, onOpenChange }: CheckInModalProps) {
     const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
     return diffDays || 1; // Minimum 1 day
   };
+
+  // Calculate prorated monthly rent for mid-month check-ins
+  const calculateProratedRent = () => {
+    if (isDayRentBooking) {
+      return dayRent * calculateDays();
+    }
+    
+    if (!checkInDate) return monthlyRent;
+    
+    const checkIn = new Date(checkInDate);
+    const year = checkIn.getFullYear();
+    const month = checkIn.getMonth();
+    
+    // Get the last day of the month
+    const lastDayOfMonth = new Date(year, month + 1, 0).getDate();
+    
+    // Get the check-in day
+    const checkInDay = checkIn.getDate();
+    
+    // Calculate remaining days in the month (including check-in day)
+    const remainingDays = lastDayOfMonth - checkInDay + 1;
+    
+    // Calculate prorated rent
+    const dailyRate = monthlyRent / lastDayOfMonth;
+    return Math.round(dailyRate * remainingDays);
+  };
   
   const numberOfDays = calculateDays();
-  const rentAmount = isDayRentBooking ? (dayRent * numberOfDays) : monthlyRent;
+  const rentAmount = calculateProratedRent();
   const effectiveSecurityDeposit = isDayRentBooking ? 0 : securityDeposit;
   const totalAmount = rentAmount + effectiveSecurityDeposit;
 
@@ -804,7 +830,23 @@ export function CheckInModal({ open, onOpenChange }: CheckInModalProps) {
                         <span className="text-xs">₹{dayRent} × {numberOfDays} (No security deposit)</span>
                       </>
                     ) : (
-                      'Total (Monthly + Deposit)'
+                      <>
+                        Total (Prorated Rent + Deposit)
+                        <br />
+                        {checkInDate && (() => {
+                          const checkIn = new Date(checkInDate);
+                          const year = checkIn.getFullYear();
+                          const month = checkIn.getMonth();
+                          const lastDay = new Date(year, month + 1, 0).getDate();
+                          const checkInDay = checkIn.getDate();
+                          const remainingDays = lastDay - checkInDay + 1;
+                          return (
+                            <span className="text-xs">
+                              {remainingDays} days from {checkInDay}/{month + 1} to {lastDay}/{month + 1}
+                            </span>
+                          );
+                        })()}
+                      </>
                     )}
                   </p>
                   <p className="text-2xl font-bold text-primary">
