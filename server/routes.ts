@@ -891,6 +891,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const data = insertPaymentSchema.parse(req.body);
       data.collectedBy = req.user.claims.sub;
       const payment = await storage.createPayment(data);
+      
+      // Mark the invoice as manually collected if this is an invoice payment
+      if (data.invoiceId && data.paymentType === 'invoice_payment') {
+        await storage.markInvoiceAsManuallyCollected(data.invoiceId);
+        console.log(`[DEBUG] Marked invoice ${data.invoiceId} as manually collected`);
+      }
+      
       res.status(201).json(payment);
     } catch (error) {
       console.error("Error creating payment:", error);
@@ -1146,6 +1153,28 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Error updating invoice status:', error);
       res.status(500).json({ message: 'Failed to update invoice status' });
+    }
+  });
+
+  // Manual invoice creation route
+  app.post('/api/invoices/manual', isAuthenticated, async (req, res) => {
+    try {
+      const { bookingId, month } = req.body;
+      
+      if (!bookingId || !month) {
+        return res.status(400).json({ message: 'Booking ID and month are required' });
+      }
+      
+      // Validate month format (YYYY-MM)
+      if (!/^\d{4}-\d{2}$/.test(month)) {
+        return res.status(400).json({ message: 'Month must be in YYYY-MM format' });
+      }
+      
+      const invoice = await storage.createManualInvoice(bookingId, month);
+      res.status(201).json(invoice);
+    } catch (error) {
+      console.error('Error creating manual invoice:', error);
+      res.status(500).json({ message: 'Failed to create manual invoice' });
     }
   });
 

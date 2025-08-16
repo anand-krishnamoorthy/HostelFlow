@@ -705,6 +705,54 @@ export class DatabaseStorage implements IStorage {
     return updatedInvoice;
   }
 
+  // Create manual invoice for a specific guest and month
+  async createManualInvoice(bookingId: string, month: string): Promise<Invoice> {
+    // Get booking details
+    const [booking] = await db.select().from(bookings).where(eq(bookings.id, bookingId));
+    if (!booking) {
+      throw new Error('Booking not found');
+    }
+
+    // Check if manual invoice already exists for this booking and month
+    const existingManualInvoice = await db.select().from(invoices)
+      .where(and(
+        eq(invoices.bookingId, bookingId),
+        eq(invoices.invoiceMonth, month),
+        eq(invoices.isManualCollection, true)
+      ));
+
+    if (existingManualInvoice.length > 0) {
+      return existingManualInvoice[0]; // Return existing invoice
+    }
+
+    // Generate invoice using the existing logic but mark as manual
+    const invoice = await this.generateCustomerInvoice(booking, month);
+    
+    // Update the invoice to mark it as manual collection
+    const [updatedInvoice] = await db.update(invoices)
+      .set({ 
+        isManualCollection: true,
+        updatedAt: new Date()
+      })
+      .where(eq(invoices.id, invoice.id))
+      .returning();
+
+    console.log(`[DEBUG] Created manual invoice for booking ${bookingId}, month ${month}`);
+    return updatedInvoice;
+  }
+
+  // Mark invoice as manually collected (when payment is made)
+  async markInvoiceAsManuallyCollected(invoiceId: string): Promise<Invoice> {
+    const [updatedInvoice] = await db.update(invoices)
+      .set({ 
+        isManualCollection: true,
+        updatedAt: new Date()
+      })
+      .where(eq(invoices.id, invoiceId))
+      .returning();
+    return updatedInvoice;
+  }
+
   // Invoice Item operations
   async createInvoiceItem(item: InsertInvoiceItem): Promise<InvoiceItem> {
     const [newItem] = await db.insert(invoiceItems).values(item).returning();
@@ -719,11 +767,12 @@ export class DatabaseStorage implements IStorage {
 
   // Generate individual customer invoices for a property/month
   async generateCustomerInvoices(propertyId: string, month: string): Promise<Invoice[]> {
-    // Check if invoices already exist for this property and month
+    // Check if invoices already exist for this property and month (excluding manual collections)
     const existingInvoices = await db.select().from(invoices)
       .where(and(
         eq(invoices.propertyId, propertyId), 
-        eq(invoices.invoiceMonth, month)
+        eq(invoices.invoiceMonth, month),
+        eq(invoices.isManualCollection, false) // Only check auto-generated invoices
       ));
 
     if (existingInvoices.length > 0) {
@@ -734,9 +783,26 @@ export class DatabaseStorage implements IStorage {
     const activeBookings = await db.select().from(bookings)
       .where(and(eq(bookings.propertyId, propertyId), eq(bookings.status, 'active')));
 
+    // Check which bookings already have manual invoices for this month
+    const manualInvoices = await db.select().from(invoices)
+      .where(and(
+        eq(invoices.propertyId, propertyId),
+        eq(invoices.invoiceMonth, month),
+        eq(invoices.isManualCollection, true)
+      ));
+
+    const manualBookingIds = new Set(manualInvoices.map(inv => inv.bookingId));
+
+    // Filter out bookings that already have manual invoices
+    const bookingsToProcess = activeBookings.filter(booking => !manualBookingIds.has(booking.id));
+
+    console.log(`[DEBUG] Total active bookings: ${activeBookings.length}`);
+    console.log(`[DEBUG] Manual invoices already created: ${manualInvoices.length}`);
+    console.log(`[DEBUG] Bookings to process for auto-generation: ${bookingsToProcess.length}`);
+
     const generatedInvoices: Invoice[] = [];
 
-    for (const booking of activeBookings) {
+    for (const booking of bookingsToProcess) {
       const invoice = await this.generateCustomerInvoice(booking, month);
       generatedInvoices.push(invoice);
     }
@@ -765,6 +831,7 @@ export class DatabaseStorage implements IStorage {
       totalAmount: '0', // Will be calculated after adding items
       dueDate,
       status: 'draft',
+      isManualCollection: false, // This is auto-generated
     }).returning();
 
     let totalAmount = 0;

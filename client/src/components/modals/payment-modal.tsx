@@ -15,7 +15,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { insertPaymentSchema, type InsertPayment } from "@shared/schema";
 import { apiRequest } from "@/lib/queryClient";
 import { isUnauthorizedError } from "@/lib/authUtils";
-import { Search, FileText, User, IndianRupee, Calculator, Building2, Phone, UserSearch } from "lucide-react";
+import { Search, FileText, User, IndianRupee, Calculator, Building2, Phone, UserSearch, PlusCircle, Calendar } from "lucide-react";
 import { z } from "zod";
 
 interface PaymentModalProps {
@@ -29,6 +29,156 @@ const searchSchema = z.object({
   searchType: z.enum(["phone", "name", "property"]),
   propertyId: z.string().optional(),
 });
+
+// Schema for manual invoice creation
+const manualInvoiceSchema = z.object({
+  bookingId: z.string().min(1, "Please select a guest"),
+  month: z.string().min(1, "Please select a month"),
+});
+
+// Manual Invoice Creator Component
+function ManualInvoiceCreator({ onInvoiceCreated }: { onInvoiceCreated: (invoice: any) => void }) {
+  const { toast } = useToast();
+  const [activeBookings, setActiveBookings] = useState<any[]>([]);
+  const [isCreating, setIsCreating] = useState(false);
+
+  const manualForm = useForm({
+    resolver: zodResolver(manualInvoiceSchema),
+    defaultValues: {
+      bookingId: "",
+      month: "",
+    },
+  });
+
+  // Fetch active bookings
+  const { data: bookings = [] } = useQuery({
+    queryKey: ['/api/bookings/active'],
+    enabled: true,
+  });
+
+  const createManualInvoiceMutation = useMutation({
+    mutationFn: async (data: { bookingId: string; month: string }) => {
+      return await apiRequest('POST', '/api/invoices/manual', data);
+    },
+    onSuccess: (invoice: any) => {
+      toast({
+        title: "Manual Invoice Created",
+        description: `Invoice created for ${invoice.customerName} (${invoice.invoiceMonth}). This guest is now excluded from automated month-end generation.`,
+      });
+      manualForm.reset();
+      onInvoiceCreated(invoice);
+    },
+    onError: (error: any) => {
+      const message = error.message || "Failed to create manual invoice";
+      toast({
+        title: "Error",
+        description: message,
+        variant: "destructive",
+      });
+    },
+    onSettled: () => {
+      setIsCreating(false);
+    },
+  });
+
+  const onManualSubmit = (data: { bookingId: string; month: string }) => {
+    setIsCreating(true);
+    createManualInvoiceMutation.mutate(data);
+  };
+
+  // Generate month options (current month and next 12 months)
+  const generateMonthOptions = () => {
+    const months = [];
+    const currentDate = new Date();
+    
+    for (let i = 0; i < 13; i++) {
+      const date = new Date(currentDate.getFullYear(), currentDate.getMonth() + i, 1);
+      const monthValue = date.toISOString().slice(0, 7); // YYYY-MM format
+      const monthLabel = date.toLocaleDateString('en-US', { year: 'numeric', month: 'long' });
+      months.push({ value: monthValue, label: monthLabel });
+    }
+    
+    return months;
+  };
+
+  return (
+    <Form {...manualForm}>
+      <form onSubmit={manualForm.handleSubmit(onManualSubmit)} className="space-y-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {/* Guest Selection */}
+          <FormField
+            control={manualForm.control}
+            name="bookingId"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Select Guest</FormLabel>
+                <Select onValueChange={field.onChange} value={field.value}>
+                  <FormControl>
+                    <SelectTrigger data-testid="select-manual-guest">
+                      <SelectValue placeholder="Choose active guest" />
+                    </SelectTrigger>
+                  </FormControl>
+                  <SelectContent>
+                    {(bookings as any[]).map((booking: any) => (
+                      <SelectItem key={booking.id} value={booking.id}>
+                        <div className="flex items-center gap-2">
+                          <User className="h-4 w-4" />
+                          <span>{booking.guestName}</span>
+                          <span className="text-xs text-muted-foreground">
+                            ({booking.propertyName} - Room {booking.roomNumber})
+                          </span>
+                        </div>
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+
+          {/* Month Selection */}
+          <FormField
+            control={manualForm.control}
+            name="month"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Invoice Month</FormLabel>
+                <Select onValueChange={field.onChange} value={field.value}>
+                  <FormControl>
+                    <SelectTrigger data-testid="select-manual-month">
+                      <SelectValue placeholder="Choose month" />
+                    </SelectTrigger>
+                  </FormControl>
+                  <SelectContent>
+                    {generateMonthOptions().map((month) => (
+                      <SelectItem key={month.value} value={month.value}>
+                        <div className="flex items-center gap-2">
+                          <Calendar className="h-4 w-4" />
+                          {month.label}
+                        </div>
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+        </div>
+
+        <Button 
+          type="submit" 
+          disabled={isCreating || !manualForm.watch("bookingId") || !manualForm.watch("month")}
+          className="w-full"
+          data-testid="button-create-manual-invoice"
+        >
+          {isCreating ? "Creating..." : "Create Manual Invoice"}
+        </Button>
+      </form>
+    </Form>
+  );
+}
 
 export function PaymentModal({ open, onOpenChange }: PaymentModalProps) {
   const { toast } = useToast();
@@ -132,7 +282,7 @@ export function PaymentModal({ open, onOpenChange }: PaymentModalProps) {
 
   const createPaymentMutation = useMutation({
     mutationFn: async (data: InsertPayment) => {
-      await apiRequest("POST", "/api/payments", data);
+      return await apiRequest("POST", "/api/payments", data);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/payments'] });
@@ -144,7 +294,7 @@ export function PaymentModal({ open, onOpenChange }: PaymentModalProps) {
       });
       onOpenChange(false);
       form.reset();
-      setSearchPhone("");
+      setSearchResults([]);
       setSelectedInvoice(null);
     },
     onError: (error: Error) => {
@@ -236,6 +386,25 @@ export function PaymentModal({ open, onOpenChange }: PaymentModalProps) {
         </DialogHeader>
 
         <div className="space-y-6">
+          {/* Manual Invoice Creation Section */}
+          <div className="bg-green-50 border border-green-200 rounded-lg p-4 space-y-4">
+            <div className="flex items-center gap-2">
+              <PlusCircle className="h-4 w-4 text-green-600" />
+              <h3 className="font-medium text-green-900">Create Manual Invoice</h3>
+              <Badge variant="outline" className="text-green-600 border-green-300 text-xs">
+                Excludes from month-end generation
+              </Badge>
+            </div>
+            <p className="text-sm text-green-700">
+              Create a manual invoice for a guest. This will exclude them from automated month-end invoice generation.
+            </p>
+            <ManualInvoiceCreator onInvoiceCreated={(invoice) => {
+              setSearchResults([invoice]);
+              setSelectedInvoice(invoice);
+              handleInvoiceSelect(invoice);
+            }} />
+          </div>
+
           {/* Comprehensive Search Section */}
           <div className="bg-slate-50 rounded-lg p-4 space-y-4">
             <div className="flex items-center gap-2">
@@ -286,7 +455,10 @@ export function PaymentModal({ open, onOpenChange }: PaymentModalProps) {
                   />
 
                   {/* Property Selection (shown when search type is property) */}
-                  {searchForm.watch("searchType") === "property" && (
+                  {(() => {
+                    const searchType = searchForm.watch("searchType");
+                    return searchType === "property";
+                  })() && (
                     <FormField
                       control={searchForm.control}
                       name="propertyId"
@@ -300,7 +472,7 @@ export function PaymentModal({ open, onOpenChange }: PaymentModalProps) {
                               </SelectTrigger>
                             </FormControl>
                             <SelectContent>
-                              {properties.map((property: any) => (
+                              {(properties as any[]).map((property: any) => (
                                 <SelectItem key={property.id} value={property.id}>
                                   {property.name}
                                 </SelectItem>
@@ -318,10 +490,17 @@ export function PaymentModal({ open, onOpenChange }: PaymentModalProps) {
                     control={searchForm.control}
                     name="searchTerm"
                     render={({ field }) => (
-                      <FormItem className={searchForm.watch("searchType") === "property" ? "" : "md:col-span-2"}>
+                      <FormItem className={(() => {
+                        const searchType = searchForm.watch("searchType");
+                        return searchType === "property" ? "" : "md:col-span-2";
+                      })()}>
                         <FormLabel>
-                          {searchForm.watch("searchType") === "phone" ? "Phone Number" :
-                           searchForm.watch("searchType") === "name" ? "Guest Name" : "Search Term"}
+                          {(() => {
+                            const searchType = searchForm.watch("searchType");
+                            if (searchType === "phone") return "Phone Number";
+                            if (searchType === "name") return "Guest Name";
+                            return "Search Term";
+                          })()}
                         </FormLabel>
                         <div className="flex gap-2">
                           <FormControl>

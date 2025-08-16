@@ -190,6 +190,7 @@ export const invoices = pgTable("invoices", {
   status: varchar("status").notNull().default('draft'), // 'draft', 'sent', 'paid', 'overdue'
   dueDate: timestamp("due_date").notNull(),
   paidAt: timestamp("paid_at"),
+  isManualCollection: boolean("is_manual_collection").notNull().default(false), // True if manually selected for collection, excludes from auto-generation
   notes: text("notes"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
