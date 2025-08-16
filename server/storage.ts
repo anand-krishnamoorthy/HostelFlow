@@ -846,9 +846,19 @@ export class DatabaseStorage implements IStorage {
     const checkInDate = new Date(booking.checkInDate);
     const actualBillingStart = checkInDate > billingPeriodStart ? checkInDate : billingPeriodStart;
     
-    // Calculate prorated days
-    const diffTime = billingPeriodEnd.getTime() - actualBillingStart.getTime();
-    const proratedDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1; // Include both start and end date
+    // Calculate prorated days correctly
+    let proratedDays = 0;
+    
+    // If check-in is after the billing period, bill for 0 days
+    if (actualBillingStart > billingPeriodEnd) {
+      console.log(`[DEBUG] Check-in date ${actualBillingStart.toISOString().split('T')[0]} is after billing period end ${billingPeriodEnd.toISOString().split('T')[0]}, billing 0 days`);
+      proratedDays = 0;
+    } else {
+      // Calculate days from billing start to billing end (inclusive)
+      const diffTime = billingPeriodEnd.getTime() - actualBillingStart.getTime();
+      proratedDays = Math.floor(diffTime / (1000 * 60 * 60 * 24)) + 1; // Include both start and end date
+      console.log(`[DEBUG] Billing from ${actualBillingStart.toISOString().split('T')[0]} to ${billingPeriodEnd.toISOString().split('T')[0]}: ${proratedDays} days`);
+    }
 
     // Calculate prorated rent
     const monthlyRent = parseFloat(booking.monthlyRent.toString());
@@ -860,11 +870,11 @@ export class DatabaseStorage implements IStorage {
       bookingId: booking.id,
       roomId: booking.roomId,
       itemType: 'rent',
-      description: `Monthly Rent - ${booking.guestName}\nBilling Period: ${actualBillingStart.toISOString().split('T')[0]} to ${billingPeriodEnd.toISOString().split('T')[0]}\nCalculation: ₹${monthlyRent} × ${proratedDays} days ÷ ${totalDaysInMonth} total days = ₹${proratedRent.toFixed(2)}`,
+      description: `Monthly Rent - ${booking.guestName}\nBilling Period: ${billingPeriodStart.toISOString().split('T')[0]} to ${billingPeriodEnd.toISOString().split('T')[0]}\nCalculation: ₹${monthlyRent} × ${proratedDays} days ÷ ${totalDaysInMonth} total days = ₹${proratedRent.toFixed(2)}`,
       quantity: '1',
       unitRate: monthlyRent.toString(),
       amount: proratedRent.toFixed(2),
-      billingPeriodStart: actualBillingStart.toISOString().split('T')[0],
+      billingPeriodStart: billingPeriodStart.toISOString().split('T')[0],
       billingPeriodEnd: billingPeriodEnd.toISOString().split('T')[0],
       proratedDays,
       totalDaysInMonth,
