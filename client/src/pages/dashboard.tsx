@@ -66,6 +66,11 @@ export default function Dashboard() {
     enabled: isAuthenticated,
   });
 
+  const { data: propertyStats = [] } = useQuery<any[]>({
+    queryKey: ['/api/properties/stats'],
+    enabled: isAuthenticated,
+  });
+
   if (isLoading) {
     return (
       <div className="flex h-screen items-center justify-center">
@@ -421,44 +426,53 @@ export default function Dashboard() {
                   </div>
                 ) : (
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-                    {properties.map((property: any) => (
-                      <div key={property.id} className="border border-slate-200 rounded-lg p-4" data-testid={`card-property-${property.id}`}>
-                        <div className="flex items-center justify-between mb-3">
-                          <h4 className="font-medium text-slate-900" data-testid={`text-property-name-${property.id}`}>
-                            {property.name}
-                          </h4>
-                          <span className="text-xs text-slate-500" data-testid={`text-property-city-${property.id}`}>
-                            {property.city}
-                          </span>
-                        </div>
-                        <div className="space-y-2">
-                          <div className="flex items-center justify-between text-sm">
-                            <span className="text-slate-600">Total Beds:</span>
-                            <span className="font-medium" data-testid={`text-total-beds-${property.id}`}>
-                              {property.totalBeds || 0}
+                    {properties.map((property: any) => {
+                      // Find the stats for this property
+                      const propStats = propertyStats.find((stat: any) => stat.id === property.id);
+                      const totalBeds = propStats?.totalBeds || 0;
+                      const occupiedBeds = propStats?.occupiedBeds || 0;
+                      const availableBeds = totalBeds - occupiedBeds;
+                      const occupancyRate = propStats?.occupancyRate || 0;
+
+                      return (
+                        <div key={property.id} className="border border-slate-200 rounded-lg p-4" data-testid={`card-property-${property.id}`}>
+                          <div className="flex items-center justify-between mb-3">
+                            <h4 className="font-medium text-slate-900" data-testid={`text-property-name-${property.id}`}>
+                              {property.name}
+                            </h4>
+                            <span className="text-xs text-slate-500" data-testid={`text-property-city-${property.id}`}>
+                              {property.city}
                             </span>
                           </div>
-                          <div className="flex items-center justify-between text-sm">
-                            <span className="text-slate-600">Occupied:</span>
-                            <span className="font-medium text-green-600" data-testid={`text-occupied-beds-${property.id}`}>
-                              0
-                            </span>
+                          <div className="space-y-2">
+                            <div className="flex items-center justify-between text-sm">
+                              <span className="text-slate-600">Total Beds:</span>
+                              <span className="font-medium" data-testid={`text-total-beds-${property.id}`}>
+                                {totalBeds}
+                              </span>
+                            </div>
+                            <div className="flex items-center justify-between text-sm">
+                              <span className="text-slate-600">Occupied:</span>
+                              <span className="font-medium text-green-600" data-testid={`text-occupied-beds-${property.id}`}>
+                                {occupiedBeds}
+                              </span>
+                            </div>
+                            <div className="flex items-center justify-between text-sm">
+                              <span className="text-slate-600">Available:</span>
+                              <span className="font-medium text-yellow-600" data-testid={`text-available-beds-${property.id}`}>
+                                {availableBeds}
+                              </span>
+                            </div>
                           </div>
-                          <div className="flex items-center justify-between text-sm">
-                            <span className="text-slate-600">Available:</span>
-                            <span className="font-medium text-yellow-600" data-testid={`text-available-beds-${property.id}`}>
-                              {property.totalBeds || 0}
-                            </span>
+                          <div className="mt-3">
+                            <Progress value={occupancyRate} className="h-2" />
+                            <p className="text-xs text-slate-500 mt-1" data-testid={`text-occupancy-${property.id}`}>
+                              {occupancyRate}% occupied
+                            </p>
                           </div>
                         </div>
-                        <div className="mt-3">
-                          <Progress value={0} className="h-2" />
-                          <p className="text-xs text-slate-500 mt-1" data-testid={`text-occupancy-${property.id}`}>
-                            0% occupied
-                          </p>
-                        </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </CardContent>
