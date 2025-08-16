@@ -7,7 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { FileText, Download, Plus, Calendar, IndianRupee, Eye, User, Phone, ChevronDown, ChevronRight, Zap } from "lucide-react";
+import { FileText, Download, Plus, Calendar, IndianRupee, Eye, User, Phone, ChevronDown, ChevronRight, Zap, UserPlus } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 
@@ -211,6 +211,10 @@ export default function InvoicesPage() {
   const [selectedInvoice, setSelectedInvoice] = useState<Invoice | null>(null);
   const [showPreview, setShowPreview] = useState(false);
   const [previewData, setPreviewData] = useState<any>(null);
+  
+  // Manual Invoice Creation State
+  const [selectedBookingId, setSelectedBookingId] = useState<string>("");
+  const [manualInvoiceMonth, setManualInvoiceMonth] = useState<string>("");
 
   const { data: properties = [] } = useQuery({
     queryKey: ['/api/properties'],
@@ -218,6 +222,11 @@ export default function InvoicesPage() {
 
   const { data: invoices = [], isLoading } = useQuery<InvoiceWithItems[]>({
     queryKey: ['/api/invoices'],
+  });
+
+  // Query for active bookings for manual invoice creation
+  const { data: activeBookings = [] } = useQuery({
+    queryKey: ['/api/bookings/active'],
   });
 
   const previewInvoiceMutation = useMutation({
@@ -292,7 +301,30 @@ export default function InvoicesPage() {
     },
   });
 
-
+  // Manual Invoice Creation Mutation
+  const createManualInvoiceMutation = useMutation({
+    mutationFn: async (data: { bookingId: string; month: string }) => {
+      return await apiRequest('POST', '/api/invoices/manual', data);
+    },
+    onSuccess: (invoice: any) => {
+      toast({
+        title: "Manual Invoice Created",
+        description: `Invoice created for ${invoice.customerName} (${invoice.invoiceMonth}). This guest is now excluded from automated month-end generation.`,
+      });
+      // Reset form
+      setSelectedBookingId("");
+      setManualInvoiceMonth("");
+      // Refresh invoices
+      queryClient.invalidateQueries({ queryKey: ['/api/invoices'] });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to create manual invoice",
+        variant: "destructive",
+      });
+    },
+  });
 
   const getCurrentMonth = () => {
     return new Date().toISOString().slice(0, 7); // YYYY-MM format
@@ -337,6 +369,37 @@ export default function InvoicesPage() {
       propertyId: selectedPropertyId,
       month: selectedMonth
     });
+  };
+
+  const handleCreateManualInvoice = () => {
+    if (!selectedBookingId || !manualInvoiceMonth) {
+      toast({
+        title: "Missing Information",
+        description: "Please select both guest and month.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    createManualInvoiceMutation.mutate({
+      bookingId: selectedBookingId,
+      month: manualInvoiceMonth
+    });
+  };
+
+  // Generate month options (current month and next 12 months)
+  const generateMonthOptions = () => {
+    const months = [];
+    const currentDate = new Date();
+    
+    for (let i = 0; i < 13; i++) {
+      const date = new Date(currentDate.getFullYear(), currentDate.getMonth() + i, 1);
+      const monthValue = date.toISOString().slice(0, 7); // YYYY-MM format
+      const monthLabel = date.toLocaleDateString('en-US', { year: 'numeric', month: 'long' });
+      months.push({ value: monthValue, label: monthLabel });
+    }
+    
+    return months;
   };
 
   return (
@@ -408,6 +471,84 @@ export default function InvoicesPage() {
               >
                 {generateInvoiceMutation.isPending ? "Generating..." : "Generate Invoices"}
               </Button>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Manual Invoice Creation Section */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <UserPlus className="h-5 w-5 text-green-600" />
+            Create Manual Invoice
+          </CardTitle>
+          <CardDescription>
+            Create invoice for a specific guest and month. This will exclude them from automated month-end generation.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="flex flex-col md:flex-row gap-4 items-end">
+            <div className="flex-1">
+              <label className="block text-sm font-medium mb-2">Select Guest</label>
+              <Select value={selectedBookingId} onValueChange={setSelectedBookingId}>
+                <SelectTrigger data-testid="select-manual-guest">
+                  <SelectValue placeholder="Choose active guest" />
+                </SelectTrigger>
+                <SelectContent>
+                  {(activeBookings as any[]).map((booking: any) => (
+                    <SelectItem key={booking.id} value={booking.id}>
+                      <div className="flex items-center gap-2">
+                        <User className="h-4 w-4" />
+                        <span>{booking.guestName}</span>
+                        <span className="text-xs text-muted-foreground">
+                          ({booking.propertyName} - Room {booking.roomNumber})
+                        </span>
+                      </div>
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            
+            <div className="flex-1">
+              <label className="block text-sm font-medium mb-2">Invoice Month</label>
+              <Select value={manualInvoiceMonth} onValueChange={setManualInvoiceMonth}>
+                <SelectTrigger data-testid="select-manual-month">
+                  <SelectValue placeholder="Choose month" />
+                </SelectTrigger>
+                <SelectContent>
+                  {generateMonthOptions().map((month) => (
+                    <SelectItem key={month.value} value={month.value}>
+                      <div className="flex items-center gap-2">
+                        <Calendar className="h-4 w-4" />
+                        {month.label}
+                      </div>
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            
+            <div className="flex gap-2">
+              <Button 
+                onClick={handleCreateManualInvoice}
+                disabled={createManualInvoiceMutation.isPending || !selectedBookingId || !manualInvoiceMonth}
+                className="bg-green-600 hover:bg-green-700"
+                data-testid="button-create-manual-invoice"
+              >
+                {createManualInvoiceMutation.isPending ? "Creating..." : "Create Manual Invoice"}
+              </Button>
+            </div>
+          </div>
+          
+          {/* Info about exclusion */}
+          <div className="mt-4 p-3 bg-green-50 border border-green-200 rounded-lg">
+            <div className="flex items-start gap-2">
+              <Zap className="h-4 w-4 text-green-600 mt-0.5" />
+              <div className="text-sm text-green-700">
+                <strong>Note:</strong> Creating a manual invoice will automatically exclude this guest from the automated month-end invoice generation for the selected month, preventing duplicate billing.
+              </div>
             </div>
           </div>
         </CardContent>
